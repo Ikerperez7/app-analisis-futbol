@@ -1,0 +1,8 @@
+// Configuración de Cloudflare: publica la carpeta "public" (la app) como web estática.
+{
+  "name": "app-analisis-futbol",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}

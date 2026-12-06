@@ -13,9 +13,9 @@ Aplicación web para analizar un equipo de fútbol:
 
 | Parte | Herramienta | Qué hace |
 |---|---|---|
-| Código | **GitHub** (este repositorio) | Guarda el código de la app (`index.html`) |
+| Código | **GitHub** (este repositorio) | Guarda el código de la app (`public/index.html`) |
 | Base de datos | **Supabase** (PostgreSQL) | Guarda los datos en las 9 tablas del modelo EC |
-| Publicación | **Cloudflare Pages** | Publica la app en una URL; se actualiza sola con cada cambio en GitHub |
+| Publicación | **Cloudflare** (Workers) | Publica la carpeta `public` en una URL; se actualiza sola con cada cambio en GitHub (`wrangler.jsonc`) |
 
 ## Del modelo entidad-correspondencia a las tablas
 
@@ -31,4 +31,4 @@ Las tablas tienen RLS (*Row Level Security*) activado:
 - Cualquiera puede **consultar** los datos.
 - Solo un usuario con **sesión iniciada** (el entrenador) puede añadir, editar o borrar.
 
-La clave que aparece en `index.html` es la clave **publicable** de Supabase. Es pública a propósito y solo permite lo que dejan las reglas RLS.
+La clave que aparece en `public/index.html` es la clave **publicable** de Supabase. Es pública a propósito y solo permite lo que dejan las reglas RLS.
