@@ -1,2 +1,34 @@
-# app-analisis-futbol
-App de análisis de fútbol – Tecnología INEF UDC
+# Pizarra Táctica · App de análisis de fútbol
+
+Proyecto de la asignatura **Tecnología** (INEF · Universidade da Coruña). Grupo: Iker, Raúl y Mateo.
+
+Aplicación web para analizar un equipo de fútbol:
+- jugadas a balón parado y de juego abierto, dibujadas en una pizarra;
+- informe del rival;
+- resultados y estadísticas calculadas (puntos, % en casa y fuera, goles por fase y por minuto);
+- datos físicos GPS de entrenos y partidos;
+- vista de entrenador y vista de jugador.
+
+## Cómo está hecha
+
+| Parte | Herramienta | Qué hace |
+|---|---|---|
+| Código | **GitHub** (este repositorio) | Guarda el código de la app (`index.html`) |
+| Base de datos | **Supabase** (PostgreSQL) | Guarda los datos en las 9 tablas del modelo EC |
+| Publicación | **Cloudflare Pages** | Publica la app en una URL; se actualiza sola con cada cambio en GitHub |
+
+## Del modelo entidad-correspondencia a las tablas
+
+- **5 entidades → 5 tablas:** `jugador`, `equipo`, `partido`, `entrenamiento`, `jugada`.
+- **Regla 6 (correspondencias m:n) → 4 tablas:** `realiza` (jugador–entrenamiento), `juega` (jugador–partido), `disputa` (equipo–partido) y `participa` (jugador–jugada). Su clave primaria está formada por las claves de las dos entidades.
+- **Regla 4 (1:n con el lado n obligatorio):** *contiene* y *ejecuta* no generan tabla propia. Las claves `cod_partido` y `cod_equipo` pasan a la tabla `jugada` como claves foráneas.
+
+Las estadísticas no se guardan: la app las calcula a partir de estos datos.
+
+## Seguridad
+
+Las tablas tienen RLS (*Row Level Security*) activado:
+- Cualquiera puede **consultar** los datos.
+- Solo un usuario con **sesión iniciada** (el entrenador) puede añadir, editar o borrar.
+
+La clave que aparece en `index.html` es la clave **publicable** de Supabase. Es pública a propósito y solo permite lo que dejan las reglas RLS.
