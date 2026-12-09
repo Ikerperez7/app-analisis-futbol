@@ -204,7 +204,7 @@ const EQUIPO_PROPIO = 'E01';   // nuestro equipo (el modelo no guarda "propio", 
 
 /* ===== Modelo de datos: las 9 tablas del modelo entidad-correspondencia ===== */
 const TABLAS = {
-  jugadores:{nombre:'Jugador',pk:['licencia'],fk:[],cols:['licencia','nombre','apellidos','dorsal','posicion','fechaNac','pie','altura','peso','nacionalidad','foto']},
+  jugadores:{nombre:'Jugador',pk:['licencia'],fk:[],cols:['licencia','nombre','apellidos','dorsal','posicion','fechaNac','pie','altura','peso','foto']},
   equipos:{nombre:'Equipo',pk:['cod'],fk:[],cols:['cod','nombre','ciudad','estadio','escudo']},
   partidos:{nombre:'Partido',pk:['cod'],fk:[],cols:['cod','fecha','competicion','jornada']},
   jugadas:{nombre:'Jugada',pk:['cod'],fk:['codPartido','codEquipo'],cols:['cod','codPartido','codEquipo','minuto','fase','tipo','zona','resultado','video','esquema']},
@@ -567,7 +567,7 @@ function vFicha(){
   const s = statsJugador(j.licencia), g = resumenGPS(j.licencia), nx = proximo();
   const edad = j.fechaNac ? Math.floor((Date.now()-new Date(j.fechaNac))/3.15576e10) : null;
   const misJug = D.participa.filter(x=>x.licencia===j.licencia).map(x=>D.jugadas.find(y=>y.cod===x.codJugada)).filter(Boolean);
-  return `<div class="card player-head"><div class="dorsal">${esc(j.dorsal)}</div><div><div class="label">${esc(j.posicion)}</div><h2>${esc(nombreJ(j))}</h2><p class="muted" style="margin:2px 0 0">Licencia ${esc(j.licencia)}${edad?` · ${edad} años`:''} · ${esc(j.altura||'–')} cm · ${esc(j.peso||'–')} kg · pie ${esc((j.pie||'–').toLowerCase())}${j.nacionalidad?` · ${esc(j.nacionalidad)}`:''}</p></div>
+  return `<div class="card player-head"><div class="dorsal">${esc(j.dorsal)}</div><div><div class="label">${esc(j.posicion)}</div><h2>${esc(nombreJ(j))}</h2><p class="muted" style="margin:2px 0 0">Licencia ${esc(j.licencia)}${edad?` · ${edad} años`:''} · ${esc(j.altura||'–')} cm · ${esc(j.peso||'–')} kg · pie ${esc((j.pie||'–').toLowerCase())}</p></div>
     ${nx?`<button class="btn primary" style="margin-left:auto" data-action="tab" data-v="rival">Próximo rival: ${esc(equipo(nx.rival)?.nombre)}</button>`:''}</div>
   <div class="score">
     <div><div class="label">Partidos</div><div class="v">${s.pj}</div></div><div><div class="label">Titular</div><div class="v">${s.tit}</div></div>
@@ -603,7 +603,7 @@ const mfoot = (act,extra='') => `<div class="row" style="justify-content:flex-en
    Cada colección de la app corresponde a una tabla del modelo; MAPA dice cómo se llama
    cada campo en la base de datos (campo de la app -> columna de la tabla). */
 const MAPA = {
-  jugadores:{tabla:'jugador', campos:{licencia:'n_licencia',nombre:'nombre',apellidos:'apellidos',dorsal:'dorsal',posicion:'posicion',fechaNac:'fecha_nacimiento',pie:'pie_dominante',altura:'altura',peso:'peso',nacionalidad:'nacionalidad',foto:'foto'}},
+  jugadores:{tabla:'jugador', campos:{licencia:'n_licencia',nombre:'nombre',apellidos:'apellidos',dorsal:'dorsal',posicion:'posicion',fechaNac:'fecha_nacimiento',pie:'pie_dominante',altura:'altura',peso:'peso',foto:'foto'}},
   equipos:{tabla:'equipo', campos:{cod:'cod_equipo',nombre:'nombre',ciudad:'ciudad',estadio:'estadio',escudo:'escudo'}},
   partidos:{tabla:'partido', campos:{cod:'cod_partido',fecha:'fecha',competicion:'competicion',jornada:'jornada'}},
   jugadas:{tabla:'jugada', campos:{cod:'cod_jugada',codPartido:'cod_partido',codEquipo:'cod_equipo',minuto:'minuto',fase:'fase',tipo:'tipo',zona:'zona_campo',resultado:'resultado',video:'video',esquema:'esquema'}},
@@ -664,7 +664,7 @@ function formJugador(lic){
   openModal(`${mhead(lic?'Editar jugador':'Nuevo jugador')}<div class="form">
     ${fld('f-lic','Nº licencia (clave)',j.licencia,'text',lic?'readonly':'')}${fld('f-nom','Nombre',j.nombre)}${fld('f-ape','Apellidos',j.apellidos)}
     ${fld('f-dor','Dorsal',j.dorsal,'number','min="1" max="99"')}${sel('f-pos','Posición',POSICIONES,j.posicion||'Centrocampista')}${fld('f-nac','Fecha de nacimiento',j.fechaNac,'date')}
-    ${sel('f-pie','Pie dominante',['Diestro','Zurdo','Ambidiestro'],j.pie||'Diestro')}${fld('f-alt','Altura (cm)',j.altura,'number')}${fld('f-pes','Peso (kg)',j.peso,'number')}${fld('f-nacio','Nacionalidad',j.nacionalidad)}
+    ${sel('f-pie','Pie dominante',['Diestro','Zurdo','Ambidiestro'],j.pie||'Diestro')}${fld('f-alt','Altura (cm)',j.altura,'number')}${fld('f-pes','Peso (kg)',j.peso,'number')}
   </div>${mfoot('save-jugador', lic?`<button class="btn danger" data-action="del-jugador" data-id="${esc(lic)}" style="margin-right:auto">Borrar jugador</button>`:'')}`);
   modal.ed = {lic};
 }
@@ -749,7 +749,7 @@ const ACTIONS = {
     if(!lic||!v('f-nom')) return toast('Escribe al menos la licencia y el nombre.');
     if(!ed.lic && jugador(lic)) return toast('Ya existe un jugador con esa licencia.');
     const old = ed.lic ? jugador(lic) : {};
-    await guard(()=>write('jugadores',lic,{licencia:lic,nombre:v('f-nom'),apellidos:v('f-ape'),dorsal:num(v('f-dor')),posicion:v('f-pos'),fechaNac:v('f-nac'),pie:v('f-pie'),altura:num(v('f-alt')),peso:num(v('f-pes')),nacionalidad:v('f-nacio'),foto:old.foto||''}),'Jugador guardado'); },
+    await guard(()=>write('jugadores',lic,{licencia:lic,nombre:v('f-nom'),apellidos:v('f-ape'),dorsal:num(v('f-dor')),posicion:v('f-pos'),fechaNac:v('f-nac'),pie:v('f-pie'),altura:num(v('f-alt')),peso:num(v('f-pes')),foto:old.foto||''}),'Jugador guardado'); },
   async 'save-equipo'(){ const ed=modal.ed; if(!v('f-enom')) return toast('Escribe el nombre del equipo.'); const cod = ed.cod || (ed.propio ? EQUIPO_PROPIO : uid('E'));
     await guard(()=>write('equipos',cod,{cod,nombre:v('f-enom'),ciudad:v('f-eciu'),estadio:v('f-eest'),escudo:v('f-eesc'),propio:!!ed.propio}),'Equipo guardado'); },
   async 'save-partido'(){ const ed=modal.ed; const loc=v('f-ploc'), vis=v('f-pvis'); if(loc===vis) return toast('El local y el visitante tienen que ser distintos.');
