@@ -83,6 +83,8 @@ main{padding-block:22px 60px;display:grid;gap:22px}
 .cols .c span{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .legend{display:flex;gap:14px;font-size:.82rem;color:var(--muted);flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend-btn{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
+.legend-btn.off{opacity:.45;text-decoration:line-through}
 
 /* Chips */
 .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.78rem;font-weight:600;border:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
@@ -363,12 +365,12 @@ function lineChart(series, unit){
   let g=''; for(let k=0;k<=4;k++){ const v=min+(max-min)*k/4, y=Y(v); g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" style="stroke:var(--line)"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`; }
   const every = Math.ceil(dates.length/8);
   dates.forEach((d,i)=>{ if(i%every===0) g+=`<text x="${X(i)}" y="${H-12}" text-anchor="middle">${fecha(d).slice(0,5)}</text>`; });
-  const lines = series.map(s=>{ const pts=s.points.filter(p=>p.y!=null).map(p=>[X(dates.indexOf(p.x)),Y(p.y)]);
+  const lines = series.filter(s=>!S.ocultas?.has(s.name)).map(s=>{ const pts=s.points.filter(p=>p.y!=null).map(p=>[X(dates.indexOf(p.x)),Y(p.y)]);
     const path = pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
     return (s.line!==false && pts.length>1 ? `<path d="${path}" style="fill:none;stroke:${s.color};stroke-width:2${s.dash?';stroke-dasharray:5 4':''}"/>` : '') + pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i===pts.length-1?4.5:3}" style="fill:${s.color};stroke:var(--surface);stroke-width:1.5"/>`).join('');
   }).join('');
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico ${esc(unit)}">${g}<text x="${pl}" y="10" text-anchor="start">${esc(unit)}</text>${lines}</svg>
-  <div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`;
+  <div class="legend">${series.map(s=>{ const off=S.ocultas?.has(s.name); return `<button class="legend-btn${off?' off':''}" data-action="toggle-serie" data-v="${esc(s.name)}" aria-pressed="${!off}" title="${off?'Mostrar':'Ocultar'} ${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}</button>`; }).join('')}</div>`;
 }
 
 /* ===== Piezas de interfaz ===== */
@@ -782,6 +784,7 @@ document.addEventListener('click', async ev => {
   if(a==='modal-bg'){ if(ev.target===b) closeModal(); return; }
   if(a==='role'){ S.role=val; S.tab = val==='entrenador'?'resumen':'ficha'; try{localStorage.setItem('pz-role',val)}catch(e){} render(); return; }
   if(a==='sesion'){ formSesion(); return; }
+  if(a==='toggle-serie'){ S.ocultas = S.ocultas || new Set(); const n=val; S.ocultas.has(n) ? S.ocultas.delete(n) : S.ocultas.add(n); render(); return; }
   if(a==='login'||a==='logout'){ ACTIONS[a](); return; }
   if(a==='tab'){ S.tab=val; render(); window.scrollTo({top:0}); return; }
   if(a==='go-rival'){ S.rival=val; S.tab='rival'; render(); return; }
