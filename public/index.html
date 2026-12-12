@@ -670,63 +670,137 @@ async function guard(fn, ok){
   catch(e){ console.error(e); toast(e?.code==='42501' || /row-level security|permission/i.test(e?.message||'') ? 'No tienes permiso: inicia sesión como entrenador.' : 'No se pudo guardar: ' + (e?.message || 'inténtalo de nuevo.')); try{ await loadAll(); render(); }catch(_){} }
 }
 
-/* ===== Informe del rival en PDF (se genera en el navegador) =====
-   Cada bloque (cabecera, estadísticas, título de fase y cada jugada) se convierte en imagen
-   y se coloca en páginas A4; si un bloque no cabe, pasa entero a la página siguiente. */
+/* ===== Informe del rival en PDF (se dibuja directamente con jsPDF) =====
+   No se hace una "foto" de la pantalla: cada texto, barra y tarjeta se coloca en la página
+   con medidas fijas, así sale igual en Safari, Chrome o el móvil. Si una tarjeta no cabe,
+   pasa entera a la página siguiente; el título de cada fase va siempre con sus jugadas. */
 const cargarScript = src => new Promise((ok, ko) => { if(document.querySelector(`script[src="${src}"]`)) return ok();
   const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+const PDF_COL = { ink:'#14221B', muted:'#5A6A61', line:'#D5DDD6', soft:'#F6F8F4', accent:'#1D6A46', rival:'#C4452A', own:'#1E4FA6',
+  pitch:'#2B7A4F', 'pitch-2':'#2F8455', chalk:'#F4F7F2' };
+function pizarraPNG(esq, own){            // dibuja la pizarra (SVG) en un lienzo y la devuelve como imagen
+  return new Promise((ok, ko) => {
+    let svg = pitchSVG(esq, own).replace(/var\(--([a-z0-9-]+)\)/g, (m, k) => PDF_COL[k] || '#888')
+      .replace('<svg class="pitch"', '<svg xmlns="http://www.w3.org/2000/svg" width="872" height="576"');
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = 872; c.height = 576;
+      const g = c.getContext('2d'); g.fillStyle = PDF_COL.pitch; g.fillRect(0, 0, 872, 576); g.drawImage(img, 0, 0, 872, 576); ok(c.toDataURL('image/jpeg', 0.9)); };
+    img.onerror = ko;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
 async function descargarInformePDF(nombre, boton){
-  const txt = boton?.textContent; if(boton){ boton.disabled = true; boton.textContent = 'Generando PDF…'; }
-  const stage = document.createElement('div');
+  const txtBoton = boton?.textContent; if(boton){ boton.disabled = true; boton.textContent = 'Generando PDF…'; }
   try{
-    await cargarScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js');
     await cargarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
-    const W = 960;
-    stage.id = 'pdf-stage';
-    stage.style.cssText = `position:fixed;left:-20000px;top:0;width:${W}px;background:#fff;padding:0`;
-    stage.innerHTML = vRival();
-    document.body.appendChild(stage);
-    stage.querySelectorAll('.no-print,.btn,label.who').forEach(e => e.remove());
-    stage.querySelectorAll('.print-only').forEach(e => e.style.display = 'block');
-    stage.querySelectorAll('.plays').forEach(e => { e.style.gridTemplateColumns = 'repeat(3,1fr)'; e.style.gap = '12px'; });
-    await new Promise(r => setTimeout(r, 300));
-    const fontCSS = await htmlToImage.getFontEmbedCSS(stage).catch(() => '');
-    const foto = el => htmlToImage.toJpeg(el, { pixelRatio: 2, quality: 0.9, backgroundColor: '#ffffff', fontEmbedCSS: fontCSS });
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-    const PW = 210, PH = 297, M = 12, CW = PW - 2*M, k = CW / W;      // k: mm por píxel
+    const pdf = new jsPDF({ unit:'mm', format:'a4' });
+    const PW = 210, PH = 297, M = 12, CW = PW - 2*M, BOTTOM = PH - 14;
+    const C = PDF_COL;
+    const r = equipo(S.rival), s = statsEquipo(r.cod), yo = propio(), nx = proximo();
+    const jugs = D.jugadas.filter(j => j.codEquipo === r.cod);
     let y = M;
     const nueva = () => { pdf.addPage(); y = M; };
-    const poner = async (el, x, ancho) => { const img = await foto(el); const r = el.getBoundingClientRect();
-      const w = (ancho ?? r.width) * k, h = r.height * k; pdf.addImage(img, 'JPEG', M + x*k, y, w, h); return h; };
-    // Cabecera y estadísticas
-    const head = document.createElement('div'); [...stage.children].forEach(c => { if(!c.classList.contains('fase-block')) head.appendChild(c); });
-    stage.prepend(head);
-    for(const c of [...head.children]){ const h = c.getBoundingClientRect().height*k; if(!h) continue; if(y + h > PH - M) nueva(); await poner(c, c.offsetLeft); y += h + 4; }
-    // Fases: el título va siempre junto a la primera fila de jugadas
-    for(const sec of stage.querySelectorAll('.fase-block')){
-      const h3 = sec.querySelector('h3'), cont = sec.querySelector('.plays') || sec.querySelector('.empty');
-      const cards = sec.querySelector('.plays') ? [...cont.children] : [cont];
-      const filas = []; for(let i=0;i<cards.length;i+=3) filas.push(cards.slice(i,i+3));
-      const hT = h3.getBoundingClientRect().height*k + 2;
-      for(let f=0; f<filas.length; f++){
-        const alto = Math.max(...filas[f].map(c => c.getBoundingClientRect().height)) * k;
-        const extra = f===0 ? hT : 0;
-        if(y + extra + alto > PH - M) nueva();
-        if(f===0){ await poner(h3, 0); y += hT; }
-        const base = cont.getBoundingClientRect().left;
-        for(const c of filas[f]) await poner(c, c.getBoundingClientRect().left - base);
-        y += alto + 4;
+    const font = (size, bold, color) => { pdf.setFont('helvetica', bold ? 'bold' : 'normal'); pdf.setFontSize(size); pdf.setTextColor(color || C.ink); };
+    const lineas = (t, w) => pdf.splitTextToSize(String(t ?? ''), w);
+    const altoTexto = (n, size) => n * size * 0.3528 * 1.25;      // pt → mm con interlineado
+    const caja = (x, yy, w, h, fill) => { pdf.setDrawColor(C.line); pdf.setLineWidth(0.25); if(fill){ pdf.setFillColor(fill); pdf.roundedRect(x, yy, w, h, 1.6, 1.6, 'FD'); } else pdf.roundedRect(x, yy, w, h, 1.6, 1.6, 'S'); };
+    const chipW = t => { font(6.5, true); return pdf.getTextWidth(t) + 3.4; };
+    const chip = (t, x, yy, borde, color, fondo) => { const w = chipW(t); pdf.setDrawColor(borde); pdf.setLineWidth(0.25);
+      pdf.setFillColor(fondo || '#FFFFFF'); pdf.roundedRect(x, yy, w, 4.2, 2.1, 2.1, 'FD'); font(6.5, true, color); pdf.text(t, x + 1.7, yy + 2.95); return w; };
+
+    // ---- Cabecera ----
+    font(7.5, false, C.muted); pdf.text(`Pizarra Táctica · ${yo?.nombre || ''} · Informe generado el ${fecha(new Date().toISOString().slice(0,10))}`, M, y + 3); y += 8;
+    font(7, true, C.muted); pdf.text('INFORME DEL RIVAL', M, y + 2.5); y += 5;
+    const w0 = (r.nombre||'?').split(/\s+/); const ini = (/^[A-Z]{2,3}$/.test(w0[0]) ? w0[0] : (w0.length > 1 ? w0[0][0] + w0[w0.length-1][0] : w0[0].slice(0,2))).toUpperCase();
+    pdf.setFillColor(r.escudo || '#666666'); pdf.roundedRect(M, y, 11, 11, 2, 2, 'F'); font(9, true, '#FFFFFF'); pdf.text(ini, M + 5.5, y + 7, { align:'center' });
+    font(17, true); const tn = lineas(r.nombre, CW - 16); pdf.text(tn, M + 14, y + 7.5); y += Math.max(11, altoTexto(tn.length, 17)) + 3;
+    const analizados = partidosDe(r.cod).filter(p => jugado(p.cod)).length;
+    const info = `${r.ciudad||''}${r.estadio ? ' · ' + r.estadio : ''}${nx && nx.rival === r.cod ? ` · Próximo partido: J${nx.p.jornada}, ${fecha(nx.p.fecha)} (${nx.cond === 'Local' ? 'en casa' : 'fuera'})` : ''}. Basado en ${analizados} partido${analizados===1?'':'s'} analizado${analizados===1?'':'s'}.`;
+    font(8.5, false, C.muted); const il = lineas(info, CW); pdf.text(il, M, y + 3); y += altoTexto(il.length, 8.5) + 4;
+
+    // ---- Marcador (8 casillas) ----
+    const datos = [['JUGADOS', String(s.pj)], ['V · E · D', `${s.v} · ${s.e} · ${s.d}`], ['PUNTOS', String(s.pts)], ['GOLES', `${s.gf} – ${s.gc}`],
+      ['% PUNTOS CASA', pct(s.casa.pj ? s.casa.pts/(s.casa.pj*3) : null)], ['% PUNTOS FUERA', pct(s.fuera.pj ? s.fuera.pts/(s.fuera.pj*3) : null)],
+      ['PORTERÍAS A CERO', String(s.cero)], ['BALÓN PARADO ÚTIL', `${pct(s.bpTotal ? s.bpExito/s.bpTotal : null)} (${s.bpExito}/${s.bpTotal})`]];
+    const cw8 = CW / 4, hBox = 15;
+    caja(M, y, CW, hBox*2);
+    pdf.setDrawColor(C.line); pdf.line(M, y + hBox, M + CW, y + hBox); for(let c=1;c<4;c++) pdf.line(M + c*cw8, y, M + c*cw8, y + hBox*2);
+    datos.forEach(([l, v], i) => { const cx = M + (i%4)*cw8 + 3, cy = y + Math.floor(i/4)*hBox;
+      font(6.3, true, C.muted); pdf.text(l, cx, cy + 4.5); font(13, true); pdf.text(v, cx, cy + 11.5); });
+    y += hBox*2 + 5;
+
+    // ---- Tres tarjetas de estadísticas ----
+    const g3 = 4, w3 = (CW - 2*g3) / 3, h3 = 44;
+    const barras = (x, titulo, vals, color) => { caja(x, y, w3, h3); font(6.3, true, C.muted); pdf.text(titulo, x + 3, y + 5);
+      const max = Math.max(1, ...vals);
+      FASES.forEach((f, i) => { const yy = y + 11 + i*6.4; font(7.5, false); pdf.text(f, x + 3, yy + 1.5);
+        const tx = x + 27, tw = w3 - 36; pdf.setFillColor(C.soft); pdf.roundedRect(tx, yy - 0.6, tw, 2.6, 1.3, 1.3, 'F');
+        if(vals[i]){ pdf.setFillColor(color); pdf.roundedRect(tx, yy - 0.6, tw*vals[i]/max, 2.6, 1.3, 1.3, 'F'); }
+        font(7.5, true); pdf.text(String(vals[i]), x + w3 - 3, yy + 1.5, { align:'right' }); }); };
+    barras(M, 'GOLES A FAVOR POR FASE', s.golesFavor, C.accent);
+    barras(M + w3 + g3, 'GOLES EN CONTRA POR FASE', s.golesContra, C.rival);
+    { const x = M + 2*(w3 + g3); caja(x, y, w3, h3); font(6.3, true, C.muted); pdf.text('GOLES POR FRANJA DE MINUTOS', x + 3, y + 5);
+      const max = Math.max(1, ...s.franjaFavor, ...s.franjaContra), base = y + 32, alto = 22, paso = (w3 - 6) / 6;
+      FRANJAS.forEach(([a, b], i) => { const cx = x + 3 + i*paso + paso/2;
+        const hA = alto * s.franjaFavor[i]/max, hB = alto * s.franjaContra[i]/max;
+        if(hA){ pdf.setFillColor(C.accent); pdf.rect(cx - 2.2, base - hA, 2, hA, 'F'); }
+        if(hB){ pdf.setFillColor(C.rival); pdf.rect(cx + 0.2, base - hB, 2, hB, 'F'); }
+        font(5.8, false, C.muted); pdf.text(`${a}–${b > 90 ? '90+' : b}'`, cx, base + 3.5, { align:'center' }); });
+      pdf.setFillColor(C.accent); pdf.rect(x + 3, y + h3 - 5.2, 2.2, 2.2, 'F'); font(6.5, false, C.muted); pdf.text('A favor', x + 6.5, y + h3 - 3.3);
+      pdf.setFillColor(C.rival); pdf.rect(x + 22, y + h3 - 5.2, 2.2, 2.2, 'F'); pdf.text('En contra', x + 25.5, y + h3 - 3.3); }
+    y += h3 + 7;
+
+    // ---- Jugadas por fase ----
+    const gap = 4, cw = (CW - 2*gap) / 3, hPitch = cw * 72 / 109, pad = 2.5, iw = cw - 2*pad;
+    const medir = j => {                      // calcula las líneas y el alto de una tarjeta
+      const res = j.resultado || ''; const wRes = res ? chipW(res) : 0;
+      font(8.5, true); const tit = lineas(`${j.tipo || j.fase} · ${j.minuto}'`, iw - wRes - 2);
+      const chips = [[r.nombre, C.rival, C.rival], [j.fase, C.line, C.ink], [j.zona, C.line, C.ink]].filter(c => c[0]);
+      let filasChips = 1, xx = 0; chips.forEach(c => { const w = chipW(c[0]) + 1.2; if(xx + w > iw && xx > 0){ filasChips++; xx = 0; } xx += w; });
+      const p = partido(j.codPartido), { L, V } = lados(j.codPartido);
+      const meta = p ? `J${p.jornada} · ${fecha(p.fecha)} · ${equipo(L?.codEquipo)?.nombre || ''} – ${equipo(V?.codEquipo)?.nombre || ''}` : '';
+      font(6.8, false); const ml = lineas(meta, iw);
+      const h = hPitch + pad + altoTexto(tit.length, 8.5) + 1.5 + filasChips*5.2 + altoTexto(ml.length, 6.8) + pad + 1;
+      return { j, res, wRes, tit, chips, ml, h };
+    };
+    const dibujar = async (t, x, yy) => {
+      caja(x, yy, cw, t.h, '#FFFFFF');
+      pdf.addImage(await pizarraPNG(t.j.esquema, false), 'JPEG', x + 0.3, yy + 0.3, cw - 0.6, hPitch - 0.3);
+      let cy = yy + hPitch + pad + 3;
+      font(8.5, true); pdf.text(t.tit, x + pad, cy);
+      if(t.res){ const gol = t.res === 'Gol'; chip(t.res, x + cw - pad - t.wRes, cy - 3.2, gol ? C.accent : C.line, gol ? '#FFFFFF' : C.ink, gol ? C.accent : '#FFFFFF'); }
+      cy += altoTexto(t.tit.length, 8.5) - 1.5;
+      let xx = 0, fila = 0; t.chips.forEach(c => { const w = chipW(c[0]) + 1.2; if(xx + w > iw && xx > 0){ fila++; xx = 0; } chip(c[0], x + pad + xx, cy + fila*5.2, c[1], c[2]); xx += w; });
+      cy += (fila + 1)*5.2 + 2.6;
+      font(6.8, false, C.muted); pdf.text(t.ml, x + pad, cy);
+    };
+    for(const f of FASES){
+      const js = jugs.filter(j => j.fase === f).map(medir);
+      const filas = []; for(let i=0; i<js.length; i+=3) filas.push(js.slice(i, i+3));
+      const hTit = 8;
+      const primera = filas.length ? Math.max(...filas[0].map(t => t.h)) : 10;
+      if(y + hTit + primera > BOTTOM) nueva();
+      font(11, true); pdf.text(f, M, y + 4.5); const wf = pdf.getTextWidth(f);
+      font(7.5, false, C.muted); pdf.text(`${js.length} jugada${js.length===1?'':'s'}`, M + wf + 2.5, y + 4.5); y += hTit;
+      if(!filas.length){ pdf.setDrawColor(C.line); pdf.setLineDashPattern([1,1], 0); pdf.roundedRect(M, y, CW, 9, 1.6, 1.6, 'S'); pdf.setLineDashPattern([], 0);
+        font(7.5, false, C.muted); pdf.text(`Sin jugadas de ${f.toLowerCase()} registradas para este rival.`, M + CW/2, y + 5.6, { align:'center' }); y += 14; continue; }
+      for(const [k, fila] of filas.entries()){
+        const alto = Math.max(...fila.map(t => t.h));
+        if(k > 0 && y + alto > BOTTOM) nueva();
+        for(const [c, t] of fila.entries()) await dibujar(t, M + c*(cw + gap), y);
+        y += alto + gap;
       }
-      y += 3;
+      y += 4;
     }
+    // ---- Pie de página ----
     const n = pdf.getNumberOfPages();
-    for(let i=1;i<=n;i++){ pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(120);
-      pdf.text(`Informe del rival · ${nombre}`, M, PH-6); pdf.text(`Página ${i} de ${n}`, PW-M, PH-6, { align: 'right' }); }
+    for(let i=1; i<=n; i++){ pdf.setPage(i); font(7.5, false, '#8A968F');
+      pdf.text(`Informe del rival · ${r.nombre}`, M, PH - 7); pdf.text(`Página ${i} de ${n}`, PW - M, PH - 7, { align:'right' }); }
     pdf.save(`Informe rival - ${nombre}.pdf`);
     toast('PDF descargado');
   }catch(e){ console.error(e); toast('No se pudo generar el PDF. Prueba con "Imprimir".'); }
-  finally{ stage.remove(); if(boton){ boton.disabled = false; boton.textContent = txt; } }
+  finally{ if(boton){ boton.disabled = false; boton.textContent = txtBoton; } }
 }
 
 /* ===== Inicio de sesión del entrenador (Supabase Auth) ===== */
