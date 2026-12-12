@@ -4,6 +4,7 @@ Proyecto de la asignatura **Tecnología** (INEF · Universidade da Coruña). Gru
 
 Aplicación web para analizar un equipo de fútbol:
 - jugadas a balón parado y de juego abierto, dibujadas en una pizarra y con su vídeo;
+- asistente que crea la pizarra de una jugada a partir de su vídeo (detección automática de jugadores y balón);
 - informe del rival, descargable en PDF;
 - resultados y estadísticas calculadas (puntos, % en casa y fuera, goles por fase y por minuto);
 - datos físicos GPS de entrenos y partidos;
@@ -35,3 +36,15 @@ Las tablas tienen RLS (*Row Level Security*) activado:
 La clave que aparece en `public/index.html` es la clave **publicable** de Supabase. Es pública a propósito y solo permite lo que dejan las reglas RLS.
 
 Los vídeos siguen las mismas reglas: cualquiera puede verlos, pero solo se pueden subir o borrar con sesión iniciada (máximo 50 MB por vídeo).
+
+## Asistente «Crear desde vídeo»
+
+Archivo: `public/asistente-video.js`. Todo se ejecuta en el navegador; el vídeo no se envía a ningún servidor.
+
+1. El entrenador marca en el vídeo el momento inicial y el final de la jugada.
+2. Calibración: marca 4 puntos reconocibles del campo en el vídeo y los mismos en la pizarra. Con ellos se calcula una **homografía**, que convierte cada punto de la imagen en metros del campo (105 × 68).
+3. El modelo **YOLOv8n** (`public/models/yolov8n.onnx`, ejecutado con ONNX Runtime Web) detecta personas y balón. Cada fotograma se analiza entero y en trozos para encontrar a los jugadores pequeños de un plano de televisión.
+4. Los jugadores se separan en dos equipos por el tono del color de la camiseta (k-medias) y se emparejan entre el inicio y el final para crear las flechas de movimiento. El balón genera la flecha de pase o de tiro (si no se detecta, el entrenador lo marca tocándolo).
+5. El resultado es un borrador que se puede corregir en la pizarra.
+
+Modelo YOLOv8n © Ultralytics (licencia AGPL-3.0), en la versión ONNX del proyecto `Hyuto/yolov8-onnxruntime-web`.

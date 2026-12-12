@@ -803,6 +803,24 @@ async function descargarInformePDF(nombre, boton){
   finally{ if(boton){ boton.disabled = false; boton.textContent = txtBoton; } }
 }
 
+/* ===== Asistente: crear la pizarra de una jugada a partir de un vídeo (ver asistente-video.js) ===== */
+async function abrirAsistente(){
+  try{ await cargarScript('/asistente-video.js'); }catch(e){ toast('No se pudo abrir el asistente.'); return; }
+  const ed = modal.ed;
+  abrirAsistenteVideo({
+    videoUrl: esSubido(ed.video) && !String(ed.video).startsWith('/_blob/') ? ed.video : null,
+    ejecutaPropio: !!equipo(v('f-jeq'))?.propio,
+    subirVideo: !!assets,
+    onDone: async (esq, archivo) => {
+      ed.esq = esq; ed.last = []; drawEditor();
+      toast('Pizarra creada desde el vídeo. Revísala y corrige lo que haga falta.');
+      if(archivo && assets){ const st = $('#vid-state'); if(st) st.textContent = 'Subiendo vídeo…';
+        try{ const r = await assets.upload(archivo); ed.video = r.url; if($('#f-jvid')) $('#f-jvid').value = ''; if(st) st.textContent = `Vídeo subido (${(archivo.size/1048576).toFixed(1)} MB). Se guardará con la jugada.`; }
+        catch(e){ if(st) st.textContent = e?.code==='too_large' ? `El vídeo es demasiado grande para guardarlo (máximo ${MAX_VIDEO_MB} MB). La pizarra sí se ha creado.` : 'No se pudo guardar el vídeo, pero la pizarra sí se ha creado.'; } }
+    }
+  });
+}
+
 /* ===== Inicio de sesión del entrenador (Supabase Auth) ===== */
 function formSesion(){
   if(CAN){ openModal(`${mhead('Sesión iniciada')}<p>Has entrado como <b>${esc(USER?.email||'')}</b>. Puedes añadir, editar y borrar datos.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-action="close">Cerrar</button><button class="btn danger" data-action="logout">Cerrar sesión</button></div>`); return; }
@@ -852,7 +870,7 @@ function formJugada(cod, codPartido){
     ${sel('f-jfase','Fase',FASES,j.fase)}<label>Tipo<select id="f-jtipo"></select></label>${sel('f-jzona','Zona del campo',ZONAS,j.zona)}${sel('f-jres','Resultado',RESULTADOS,j.resultado)}
   </div>
   <div class="editor"><div class="label">Esquema · pulsa en el campo para colocar</div>
-    <div class="tools" id="tools">${[['a','Jugador que ejecuta'],['d','Rival'],['b','Balón'],['pase','Flecha de pase'],['mov','Flecha de movimiento'],['tiro','Flecha de tiro']].map(([k,l])=>`<button data-action="tool" data-v="${k}" aria-pressed="${k==='a'}">${l}</button>`).join('')}<button data-action="undo">Deshacer</button><button data-action="clear-esq">Limpiar</button></div>
+    <div class="tools" id="tools">${[['a','Jugador que ejecuta'],['d','Rival'],['b','Balón'],['pase','Flecha de pase'],['mov','Flecha de movimiento'],['tiro','Flecha de tiro']].map(([k,l])=>`<button data-action="tool" data-v="${k}" aria-pressed="${k==='a'}">${l}</button>`).join('')}<button data-action="undo">Deshacer</button><button data-action="asistente-video" style="border-color:var(--accent);font-weight:700">Crear desde vídeo (automático)</button><button data-action="clear-esq">Limpiar</button></div>
     <div id="esq-box"></div><p class="note" id="esq-hint">Las flechas se dibujan con dos toques: origen y destino. El equipo que ejecuta ataca hacia la derecha.</p></div>
   <div class="grid" style="gap:8px"><div class="label">Vídeo</div>
     <div class="row">${fld('f-jvid','Enlace al vídeo (YouTube, Drive…)',j.video&&!esSubido(j.video)?j.video:'','url','placeholder="https://"').replace('<label>','<label style="flex:1;min-width:220px;display:grid;gap:4px;font-size:.84rem;font-weight:600;color:var(--muted)">')}
@@ -961,6 +979,7 @@ document.addEventListener('click', async ev => {
   if(a==='edit-alineacion') formAlineacion(id);
   if(ACTIONS[a]) return ACTIONS[a]();
   if(a==='tool'){ modal.ed.tool=val; modal.ed.pend=null; drawEditor(); }
+  if(a==='asistente-video'){ abrirAsistente(); return; }
   if(a==='undo'){ const e=modal.ed.esq; const last=modal.ed.last||[]; const t=last.pop(); if(t==='arrow') e.arrows.pop(); else if(t==='item') e.items.pop(); modal.ed.last=last; drawEditor(); }
   if(a==='clear-esq'){ modal.ed.esq={items:[],arrows:[]}; modal.ed.last=[]; drawEditor(); }
   if(a==='add-part'){ const j=[...D.jugadores].sort((x,y)=>(+x.dorsal)-(+y.dorsal))[0]; if(j){ modal.ed.parts.push({licencia:j.licencia,rol:'Rematador'}); drawParts(); } }
