@@ -76,7 +76,7 @@ main{padding-block:22px 60px;display:grid;gap:22px}
 .bar .track{height:12px;background:var(--surface-2);border-radius:3px;overflow:hidden;border:1px solid var(--line)}
 .bar .fill{height:100%}
 .bar .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-.cols{display:flex;align-items:flex-end;gap:10px;height:140px;padding-top:6px}
+.cols{display:flex;align-items:flex-end;gap:10px;min-height:140px;padding-top:10px}
 .cols .c{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .cols .pair{display:flex;gap:3px;align-items:flex-end;height:110px}
 .cols .pair i{display:block;width:12px;border-radius:2px 2px 0 0}
@@ -96,7 +96,9 @@ main{padding-block:22px 60px;display:grid;gap:22px}
   .fase-block{break-before:auto}
   .wrap,main{max-width:none!important;padding:0!important}
   .g2{grid-template-columns:1fr 1fr!important}
-  .plays{grid-template-columns:repeat(3,1fr)!important;gap:8px!important}
+  .plays{display:block!important}
+  .play{display:inline-block!important;vertical-align:top;width:31.8%;margin:0 1.5% 10px 0;page-break-inside:avoid}
+  .play:nth-child(3n){margin-right:0}
   .play{font-size:.8rem}
   .fase-block h3{break-after:avoid;page-break-after:avoid}
   .fase-block{break-inside:avoid-page}
@@ -501,7 +503,7 @@ function vRival(){
     <div class="sec-head"><div><div class="label">${S.role==='jugador'?'Informe preparado por el entrenador':'Informe del rival'}</div>
     <div class="vs" style="margin-top:6px">${crest(r,46)}<h2>${esc(r.nombre)}</h2></div>
     <p>${esc(r.ciudad||'')}${r.estadio?' · '+esc(r.estadio):''}${nx&&nx.rival===r.cod?` · Próximo partido: J${esc(nx.p.jornada)}, ${fecha(nx.p.fecha)} (${nx.cond==='Local'?'en casa':'fuera'})`:''}. Basado en ${analizados} partido${analizados===1?'':'s'} analizado${analizados===1?'':'s'}.</p></div>
-    <div class="row no-print" style="align-items:end;gap:10px">${S.role==='entrenador'?`<label class="who"><span class="label">Rival</span><select id="sel-rival" data-change="rival">${rivales.map(e=>`<option value="${esc(e.cod)}" ${e.cod===r.cod?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select></label>`:''}<button class="btn primary" data-action="print-rival" data-v="${esc(r.nombre)}">Descargar PDF</button></div></div>
+    <div class="row no-print" style="align-items:end;gap:10px">${S.role==='entrenador'?`<label class="who"><span class="label">Rival</span><select id="sel-rival" data-change="rival">${rivales.map(e=>`<option value="${esc(e.cod)}" ${e.cod===r.cod?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select></label>`:''}<button class="btn" data-action="print-rival" data-v="${esc(r.nombre)}">Imprimir</button><button class="btn primary" data-action="pdf-rival" data-v="${esc(r.nombre)}">Descargar PDF</button></div></div>
     ${scoreHTML(s)}${statsBlocks(s)}
     ${FASES.map(f=>{const js=jugs.filter(j=>j.fase===f);return `<section class="fase-block"><h3>${esc(f)} <span>${js.length} jugada${js.length===1?'':'s'}</span></h3>${js.length?`<div class="plays">${js.map(j=>playCard(j,{ro:S.role==='jugador'})).join('')}</div>`:`<div class="empty" style="padding:16px">Sin jugadas de ${esc(f.toLowerCase())} registradas para este rival.</div>`}</section>`}).join('')}`;
 }
@@ -668,6 +670,65 @@ async function guard(fn, ok){
   catch(e){ console.error(e); toast(e?.code==='42501' || /row-level security|permission/i.test(e?.message||'') ? 'No tienes permiso: inicia sesión como entrenador.' : 'No se pudo guardar: ' + (e?.message || 'inténtalo de nuevo.')); try{ await loadAll(); render(); }catch(_){} }
 }
 
+/* ===== Informe del rival en PDF (se genera en el navegador) =====
+   Cada bloque (cabecera, estadísticas, título de fase y cada jugada) se convierte en imagen
+   y se coloca en páginas A4; si un bloque no cabe, pasa entero a la página siguiente. */
+const cargarScript = src => new Promise((ok, ko) => { if(document.querySelector(`script[src="${src}"]`)) return ok();
+  const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+async function descargarInformePDF(nombre, boton){
+  const txt = boton?.textContent; if(boton){ boton.disabled = true; boton.textContent = 'Generando PDF…'; }
+  const stage = document.createElement('div');
+  try{
+    await cargarScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js');
+    await cargarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
+    const W = 960;
+    stage.id = 'pdf-stage';
+    stage.style.cssText = `position:fixed;left:-20000px;top:0;width:${W}px;background:#fff;padding:0`;
+    stage.innerHTML = vRival();
+    document.body.appendChild(stage);
+    stage.querySelectorAll('.no-print,.btn,label.who').forEach(e => e.remove());
+    stage.querySelectorAll('.print-only').forEach(e => e.style.display = 'block');
+    stage.querySelectorAll('.plays').forEach(e => { e.style.gridTemplateColumns = 'repeat(3,1fr)'; e.style.gap = '12px'; });
+    await new Promise(r => setTimeout(r, 300));
+    const fontCSS = await htmlToImage.getFontEmbedCSS(stage).catch(() => '');
+    const foto = el => htmlToImage.toJpeg(el, { pixelRatio: 2, quality: 0.9, backgroundColor: '#ffffff', fontEmbedCSS: fontCSS });
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+    const PW = 210, PH = 297, M = 12, CW = PW - 2*M, k = CW / W;      // k: mm por píxel
+    let y = M;
+    const nueva = () => { pdf.addPage(); y = M; };
+    const poner = async (el, x, ancho) => { const img = await foto(el); const r = el.getBoundingClientRect();
+      const w = (ancho ?? r.width) * k, h = r.height * k; pdf.addImage(img, 'JPEG', M + x*k, y, w, h); return h; };
+    // Cabecera y estadísticas
+    const head = document.createElement('div'); [...stage.children].forEach(c => { if(!c.classList.contains('fase-block')) head.appendChild(c); });
+    stage.prepend(head);
+    for(const c of [...head.children]){ const h = c.getBoundingClientRect().height*k; if(!h) continue; if(y + h > PH - M) nueva(); await poner(c, c.offsetLeft); y += h + 4; }
+    // Fases: el título va siempre junto a la primera fila de jugadas
+    for(const sec of stage.querySelectorAll('.fase-block')){
+      const h3 = sec.querySelector('h3'), cont = sec.querySelector('.plays') || sec.querySelector('.empty');
+      const cards = sec.querySelector('.plays') ? [...cont.children] : [cont];
+      const filas = []; for(let i=0;i<cards.length;i+=3) filas.push(cards.slice(i,i+3));
+      const hT = h3.getBoundingClientRect().height*k + 2;
+      for(let f=0; f<filas.length; f++){
+        const alto = Math.max(...filas[f].map(c => c.getBoundingClientRect().height)) * k;
+        const extra = f===0 ? hT : 0;
+        if(y + extra + alto > PH - M) nueva();
+        if(f===0){ await poner(h3, 0); y += hT; }
+        const base = cont.getBoundingClientRect().left;
+        for(const c of filas[f]) await poner(c, c.getBoundingClientRect().left - base);
+        y += alto + 4;
+      }
+      y += 3;
+    }
+    const n = pdf.getNumberOfPages();
+    for(let i=1;i<=n;i++){ pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(120);
+      pdf.text(`Informe del rival · ${nombre}`, M, PH-6); pdf.text(`Página ${i} de ${n}`, PW-M, PH-6, { align: 'right' }); }
+    pdf.save(`Informe rival - ${nombre}.pdf`);
+    toast('PDF descargado');
+  }catch(e){ console.error(e); toast('No se pudo generar el PDF. Prueba con "Imprimir".'); }
+  finally{ stage.remove(); if(boton){ boton.disabled = false; boton.textContent = txt; } }
+}
+
 /* ===== Inicio de sesión del entrenador (Supabase Auth) ===== */
 function formSesion(){
   if(CAN){ openModal(`${mhead('Sesión iniciada')}<p>Has entrado como <b>${esc(USER?.email||'')}</b>. Puedes añadir, editar y borrar datos.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-action="close">Cerrar</button><button class="btn danger" data-action="logout">Cerrar sesión</button></div>`); return; }
@@ -808,6 +869,7 @@ document.addEventListener('click', async ev => {
   if(a==='login'||a==='logout'){ ACTIONS[a](); return; }
   if(a==='tab'){ S.tab=val; render(); window.scrollTo({top:0}); return; }
   if(a==='go-rival'){ S.rival=val; S.tab='rival'; render(); return; }
+  if(a==='pdf-rival'){ descargarInformePDF(val, b); return; }
   if(a==='print-rival'){ const t=document.title; document.title=`Informe rival - ${val}`; window.print(); setTimeout(()=>{document.title=t},1000); return; }
   if(a==='f-equipo'){ S.fEquipo=val; render(); return; }
   if(a==='f-fase'){ S.fFase=val; render(); return; }
