@@ -3,8 +3,8 @@
 Proyecto de la asignatura **Tecnología** (INEF · Universidade da Coruña). Grupo: Iker, Raúl y Mateo.
 
 Aplicación web para analizar un equipo de fútbol:
-- jugadas a balón parado y de juego abierto, dibujadas en una pizarra;
-- informe del rival;
+- jugadas a balón parado y de juego abierto, dibujadas en una pizarra y con su vídeo;
+- informe del rival, descargable en PDF;
 - resultados y estadísticas calculadas (puntos, % en casa y fuera, goles por fase y por minuto);
 - datos físicos GPS de entrenos y partidos;
 - vista de entrenador y vista de jugador.
@@ -15,6 +15,7 @@ Aplicación web para analizar un equipo de fútbol:
 |---|---|---|
 | Código | **GitHub** (este repositorio) | Guarda el código de la app (`public/index.html`) |
 | Base de datos | **Supabase** (PostgreSQL) | Guarda los datos en las 9 tablas del modelo EC |
+| Vídeos | **Supabase Storage** (almacén `videos`) | Guarda los vídeos de las jugadas; la tabla `jugada` guarda su enlace en `video` |
 | Publicación | **Cloudflare** (Workers) | Publica la carpeta `public` en una URL; se actualiza sola con cada cambio en GitHub (`wrangler.jsonc`) |
 
 ## Del modelo entidad-correspondencia a las tablas
@@ -32,3 +33,5 @@ Las tablas tienen RLS (*Row Level Security*) activado:
 - Solo un usuario con **sesión iniciada** (el entrenador) puede añadir, editar o borrar.
 
 La clave que aparece en `public/index.html` es la clave **publicable** de Supabase. Es pública a propósito y solo permite lo que dejan las reglas RLS.
+
+Los vídeos siguen las mismas reglas: cualquiera puede verlos, pero solo se pueden subir o borrar con sesión iniciada (máximo 50 MB por vídeo).

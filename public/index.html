@@ -85,6 +85,22 @@ main{padding-block:22px 60px;display:grid;gap:22px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .legend-btn{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
 .legend-btn.off{opacity:.45;text-decoration:line-through}
+.print-only{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff!important}
+  header.top,#tabs,.no-print,label.who,#toast,.btn,.modal-bg{display:none!important}
+  .print-only{display:block}
+  .card,.play,.fase-block h3,.score,.stat{break-inside:avoid}
+  .fase-block{break-before:auto}
+  .wrap,main{max-width:none!important;padding:0!important}
+  .g2{grid-template-columns:1fr 1fr!important}
+  .plays{grid-template-columns:repeat(3,1fr)!important;gap:8px!important}
+  .play{font-size:.8rem}
+  .fase-block h3{break-after:avoid;page-break-after:avoid}
+  .fase-block{break-inside:avoid-page}
+}
 
 /* Chips */
 .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.78rem;font-weight:600;border:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
@@ -397,16 +413,16 @@ function playCard(j, opts={}){
   const p = partido(j.codPartido), e = equipo(j.codEquipo), own = !!e?.propio;
   const {L,V} = lados(j.codPartido);
   const part = D.participa.filter(x=>x.codJugada===j.cod).map(x=>`${esc(jugador(x.licencia)?.apellidos||x.licencia)} <span class="muted">(${esc(x.rol)})</span>`).join(', ');
-  const vid = j.video ? (j.video.startsWith('/_blob/') ? `<video controls preload="metadata" src="${esc(j.video)}"></video>` : `<a class="btn sm" href="${esc(j.video)}" target="_blank" rel="noopener">Ver vídeo ↗</a>`) : '';
+  const vid = j.video ? (esSubido(j.video) ? `<video controls preload="metadata" src="${esc(j.video)}"></video>` : `<a class="btn sm" href="${esc(j.video)}" target="_blank" rel="noopener">Ver vídeo ↗</a>`) : '';
   return `<article class="play">
     ${pitchSVG(j.esquema, own)}
-    ${j.video && j.video.startsWith('/_blob/') ? vid : ''}
+    ${j.video && esSubido(j.video) ? vid : ''}
     <div class="body">
       <div class="t"><span>${esc(j.tipo||j.fase)} · ${esc(j.minuto)}'</span><span class="chip ${j.resultado==='Gol'?'gol':''}">${esc(j.resultado)}</span></div>
       <div class="row"><span class="chip ${own?'own':'riv'}">${esc(e?.nombre||j.codEquipo)}</span><span class="chip">${esc(j.fase)}</span><span class="chip">${esc(j.zona)}</span></div>
       <div class="meta">${p?`J${esc(p.jornada)} · ${fecha(p.fecha)} · ${esc(equipo(L?.codEquipo)?.nombre||'')} – ${esc(equipo(V?.codEquipo)?.nombre||'')}`:''}</div>
       ${part?`<div class="meta">Participan: ${part}</div>`:''}
-      ${(j.video && !j.video.startsWith('/_blob/')) || (canEditNow() && !opts.ro) ? `<div class="row">${j.video && !j.video.startsWith('/_blob/')?vid:''}${canEditNow()&&!opts.ro?`<button class="btn sm" data-action="edit-jugada" data-id="${esc(j.cod)}">Editar</button><button class="btn sm danger" data-action="del-jugada" data-id="${esc(j.cod)}">Borrar</button>`:''}</div>`:''}
+      ${(j.video && !esSubido(j.video)) || (canEditNow() && !opts.ro) ? `<div class="row">${j.video && !esSubido(j.video)?vid:''}${canEditNow()&&!opts.ro?`<button class="btn sm" data-action="edit-jugada" data-id="${esc(j.cod)}">Editar</button><button class="btn sm danger" data-action="del-jugada" data-id="${esc(j.cod)}">Borrar</button>`:''}</div>`:''}
     </div></article>`;
 }
 
@@ -435,7 +451,7 @@ function render(){
   if(!S.loaded){ m.innerHTML = `<div class="empty">Cargando la base de datos del equipo…</div>`; return; }
   if(!D.equipos.length){ m.innerHTML = `<div class="empty"><b>La base de datos está vacía.</b><br>Empieza en "Plantilla y equipos": crea tu equipo, los rivales y los jugadores.</div>` + (canEditNow()?`<div class="row" style="justify-content:center"><button class="btn primary" data-action="new-equipo" data-propio="1">Crear mi equipo</button></div>`:''); if(S.tab!=='plantilla'&&S.tab!=='tablas') return; }
   const f = {resumen:vResumen, jugadas:vJugadas, rival:vRival, partidos:vPartidos, fisico:vFisico, plantilla:vPlantilla, tablas:vTablas, ficha:vFicha, mifisico:vMiFisico}[S.tab];
-  m.innerHTML = (!CAN && S.role==='entrenador' ? `<div class="card" style="border-color:var(--warn)"><b>Modo consulta.</b> <span class="muted">Puedes ver todos los datos. Para añadir o editar, pulsa "Iniciar sesión" arriba.</span></div>` : '') + (f ? f() : '');
+  m.innerHTML = (!CAN && S.role==='entrenador' ? `<div class="card no-print" style="border-color:var(--warn)"><b>Modo consulta.</b> <span class="muted">Puedes ver todos los datos. Para añadir o editar, pulsa "Iniciar sesión" arriba.</span></div>` : '') + (f ? f() : '');
 }
 
 function vResumen(){
@@ -481,10 +497,11 @@ function vRival(){
   const r = equipo(S.rival), s = statsEquipo(r.cod);
   const jugs = D.jugadas.filter(j=>j.codEquipo===r.cod);
   const analizados = partidosDe(r.cod).filter(p=>jugado(p.cod)).length;
-  return `<div class="sec-head"><div><div class="label">${S.role==='jugador'?'Informe preparado por el entrenador':'Informe del rival'}</div>
+  return `<div class="print-only" style="font-size:.85rem;color:var(--muted);margin-bottom:8px">Pizarra Táctica · ${esc(yo?.nombre||'')} · Informe generado el ${fecha(new Date().toISOString().slice(0,10))}</div>
+    <div class="sec-head"><div><div class="label">${S.role==='jugador'?'Informe preparado por el entrenador':'Informe del rival'}</div>
     <div class="vs" style="margin-top:6px">${crest(r,46)}<h2>${esc(r.nombre)}</h2></div>
     <p>${esc(r.ciudad||'')}${r.estadio?' · '+esc(r.estadio):''}${nx&&nx.rival===r.cod?` · Próximo partido: J${esc(nx.p.jornada)}, ${fecha(nx.p.fecha)} (${nx.cond==='Local'?'en casa':'fuera'})`:''}. Basado en ${analizados} partido${analizados===1?'':'s'} analizado${analizados===1?'':'s'}.</p></div>
-    ${S.role==='entrenador'?`<label class="who"><span class="label">Rival</span><select id="sel-rival" data-change="rival">${rivales.map(e=>`<option value="${esc(e.cod)}" ${e.cod===r.cod?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select></label>`:''}</div>
+    <div class="row no-print" style="align-items:end;gap:10px">${S.role==='entrenador'?`<label class="who"><span class="label">Rival</span><select id="sel-rival" data-change="rival">${rivales.map(e=>`<option value="${esc(e.cod)}" ${e.cod===r.cod?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select></label>`:''}<button class="btn primary" data-action="print-rival" data-v="${esc(r.nombre)}">Descargar PDF</button></div></div>
     ${scoreHTML(s)}${statsBlocks(s)}
     ${FASES.map(f=>{const js=jugs.filter(j=>j.fase===f);return `<section class="fase-block"><h3>${esc(f)} <span>${js.length} jugada${js.length===1?'':'s'}</span></h3>${js.length?`<div class="plays">${js.map(j=>playCard(j,{ro:S.role==='jugador'})).join('')}</div>`:`<div class="empty" style="padding:16px">Sin jugadas de ${esc(f.toLowerCase())} registradas para este rival.</div>`}</section>`}).join('')}`;
 }
@@ -556,7 +573,7 @@ function vPlantilla(){
 
 function vTablas(){
   const t = TABLAS[S.tabla], rows = D[S.tabla];
-  const cell = (k,v) => { if(k==='esquema') return v?`${(v.items||[]).length} fichas, ${(v.arrows||[]).length} flechas`:'–'; if(k==='video') return v?(String(v).startsWith('/_blob/')?'vídeo subido':'enlace'):'–'; if(typeof v==='boolean') return v?'Sí':'No'; return esc(v ?? '–'); };
+  const cell = (k,v) => { if(k==='esquema') return v?`${(v.items||[]).length} fichas, ${(v.arrows||[]).length} flechas`:'–'; if(k==='video') return v?(esSubido(String(v))?'vídeo subido':'enlace'):'–'; if(typeof v==='boolean') return v?'Sí':'No'; return esc(v ?? '–'); };
   return `<div class="sec-head"><div><h2>Base de datos</h2><p>Las 9 tablas de Supabase que salen del modelo entidad-correspondencia: 5 entidades y 4 correspondencias m:n. Subrayado: clave primaria. En rojo: claves que vienen de otras entidades.</p></div></div>
   <div class="tablist">${COLS.map(c=>`<button data-action="tabla" data-v="${c}" aria-pressed="${S.tabla===c}">${MAPA[c].tabla} <small>${D[c].length}</small></button>`).join('')}</div>
   <div class="tbl-wrap"><table><thead><tr>${t.cols.map(c=>`<th class="${t.pk.includes(c)?'pk':''} ${t.fk.includes(c)?'fk':''}">${esc(colBD(S.tabla,c))}</th>`).join('')}</tr></thead><tbody>
@@ -616,6 +633,9 @@ const MAPA = {
   participa:{tabla:'participa', campos:{licencia:'n_licencia',codJugada:'cod_jugada',rol:'rol'}}
 };
 const colBD = (col, k) => MAPA[col].campos[k] || k;
+/* Vídeos subidos: se guardan en Supabase Storage (almacén "videos") y la jugada guarda su enlace */
+const esSubido = v => !!v && (String(v).startsWith('/_blob/') || String(v).includes('/storage/v1/object/public/videos/'));
+const MAX_VIDEO_MB = 50;
 function deBD(col, fila){           // fila de Supabase -> objeto de la app
   const o = {}; for(const [k,c] of Object.entries(MAPA[col].campos)) o[k] = fila[c] ?? (k==='video'||k==='foto' ? '' : null);
   if(col==='equipos') o.propio = o.cod === EQUIPO_PROPIO;
@@ -700,9 +720,9 @@ function formJugada(cod, codPartido){
     <div class="tools" id="tools">${[['a','Jugador que ejecuta'],['d','Rival'],['b','Balón'],['pase','Flecha de pase'],['mov','Flecha de movimiento'],['tiro','Flecha de tiro']].map(([k,l])=>`<button data-action="tool" data-v="${k}" aria-pressed="${k==='a'}">${l}</button>`).join('')}<button data-action="undo">Deshacer</button><button data-action="clear-esq">Limpiar</button></div>
     <div id="esq-box"></div><p class="note" id="esq-hint">Las flechas se dibujan con dos toques: origen y destino. El equipo que ejecuta ataca hacia la derecha.</p></div>
   <div class="grid" style="gap:8px"><div class="label">Vídeo</div>
-    <div class="row">${fld('f-jvid','Enlace al vídeo (YouTube, Drive…)',j.video&&!j.video.startsWith('/_blob/')?j.video:'','url','placeholder="https://"').replace('<label>','<label style="flex:1;min-width:220px;display:grid;gap:4px;font-size:.84rem;font-weight:600;color:var(--muted)">')}
+    <div class="row">${fld('f-jvid','Enlace al vídeo (YouTube, Drive…)',j.video&&!esSubido(j.video)?j.video:'','url','placeholder="https://"').replace('<label>','<label style="flex:1;min-width:220px;display:grid;gap:4px;font-size:.84rem;font-weight:600;color:var(--muted)">')}
     ${assets?`<label class="btn" style="align-self:end">Subir vídeo<input id="f-jfile" type="file" accept="video/*" hidden></label>`:''}</div>
-    <p class="note" id="vid-state">${j.video&&j.video.startsWith('/_blob/')?'Hay un vídeo subido a esta jugada.':''}</p></div>
+    <p class="note" id="vid-state">${j.video&&esSubido(j.video)?'Hay un vídeo subido a esta jugada.':''}</p></div>
   <div class="grid" style="gap:8px"><div class="label">Jugadores nuestros que participan (tabla Participa)</div><div class="parts" id="parts"></div><div><button class="btn sm" data-action="add-part">+ Añadir jugador</button></div></div>
   ${mfoot('save-jugada')}`);
   fillEquiposJugada(j.codEquipo); fillTipos(j.tipo); drawEditor(); drawParts();
@@ -761,7 +781,7 @@ const ACTIONS = {
       await write('disputa',`${loc}_${cod}`,{codEquipo:loc,codPartido:cod,condicion:'Local',goles:num(v('f-pgl'))});
       await write('disputa',`${vis}_${cod}`,{codEquipo:vis,codPartido:cod,condicion:'Visitante',goles:num(v('f-pgv'))}); S.partido=cod; },'Partido guardado'); },
   async 'save-jugada'(){ const ed=modal.ed; if(!v('f-jpar')||!v('f-jeq')) return toast('Elige el partido y el equipo.');
-    const cod = ed.cod || uid('JG'); const link=v('f-jvid'); const video = link || (ed.video&&ed.video.startsWith('/_blob/')?ed.video:'');
+    const cod = ed.cod || uid('JG'); const link=v('f-jvid'); const video = link || (ed.video&&esSubido(ed.video)?ed.video:'');
     await guard(async()=>{ await write('jugadas',cod,{cod,codPartido:v('f-jpar'),codEquipo:v('f-jeq'),minuto:num(v('f-jmin')),fase:v('f-jfase'),tipo:v('f-jtipo'),zona:v('f-jzona'),resultado:v('f-jres'),video,esquema:ed.esq});
       const keep = new Set(ed.parts.map(p=>p.licencia));
       for(const old of D.participa.filter(x=>x.codJugada===cod)) if(!keep.has(old.licencia)) await remove('participa',`${old.licencia}_${cod}`);
@@ -788,6 +808,7 @@ document.addEventListener('click', async ev => {
   if(a==='login'||a==='logout'){ ACTIONS[a](); return; }
   if(a==='tab'){ S.tab=val; render(); window.scrollTo({top:0}); return; }
   if(a==='go-rival'){ S.rival=val; S.tab='rival'; render(); return; }
+  if(a==='print-rival'){ const t=document.title; document.title=`Informe rival - ${val}`; window.print(); setTimeout(()=>{document.title=t},1000); return; }
   if(a==='f-equipo'){ S.fEquipo=val; render(); return; }
   if(a==='f-fase'){ S.fFase=val; render(); return; }
   if(a==='sel-partido'){ S.partido=val; render(); return; }
@@ -824,8 +845,8 @@ document.addEventListener('change', async ev => {
   if(t.id==='f-jfase'){ fillTipos(); }
   if(t.dataset.part!=null){ modal.ed.parts[+t.dataset.part][t.dataset.k]=t.value; }
   if(t.id==='f-jfile' && t.files[0]){ const f=t.files[0]; const st=$('#vid-state'); st.textContent='Subiendo vídeo…';
-    try{ const r = await assets.upload(f); modal.ed.video = '/_blob/'+r.id; $('#f-jvid').value=''; st.textContent=`Vídeo subido (${(f.size/1048576).toFixed(1)} MB). Se guardará con la jugada.`; }
-    catch(e){ st.textContent = e?.code==='too_large'||/size|large/i.test(e?.message||'') ? 'El vídeo es demasiado grande (máximo 20 MB). Recórtalo o usa un enlace.' : 'No se pudo subir el vídeo. Usa un enlace o prueba con otro archivo.'; } }
+    try{ const r = await assets.upload(f); modal.ed.video = r.url; $('#f-jvid').value=''; st.textContent=`Vídeo subido (${(f.size/1048576).toFixed(1)} MB). Se guardará con la jugada.`; }
+    catch(e){ st.textContent = e?.code==='too_large'||/size|large/i.test(e?.message||'') ? `El vídeo es demasiado grande (máximo ${MAX_VIDEO_MB} MB). Recórtalo o usa un enlace.` : 'No se pudo subir el vídeo. Usa un enlace o prueba con otro archivo.'; } }
 });
 document.addEventListener('pointerdown', ev => {
   const svg = ev.target.closest('#esq-svg'); if(!svg || !modal.ed) return;
@@ -843,6 +864,14 @@ render();
 (async () => {
   try{
     db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    assets = { async upload(f){
+      if(f.size > MAX_VIDEO_MB*1048576) throw { code:'too_large' };
+      const ext = ((f.name||'').split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'') || 'mp4';
+      const ruta = `jugadas/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+      const { error } = await db.storage.from('videos').upload(ruta, f, { contentType: f.type || 'video/mp4' });
+      if(error) throw error;
+      return { url: db.storage.from('videos').getPublicUrl(ruta).data.publicUrl };
+    } };
     const { data } = await db.auth.getSession(); setSesion(data.session);
     db.auth.onAuthStateChange((_e, session) => { setSesion(session); if(!modal.open) render(); });
     await loadAll(); render();
