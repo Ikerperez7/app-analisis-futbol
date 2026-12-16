@@ -86,6 +86,20 @@ main{padding-block:22px 60px;display:grid;gap:22px}
 .legend-btn{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
 .legend-btn.off{opacity:.45;text-decoration:line-through}
 .print-only{display:none}
+.crest{flex-shrink:0}
+.vs .num{white-space:nowrap}
+nav.tabs.mas-der{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+nav.tabs.mas-izq{-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%);mask-image:linear-gradient(90deg,transparent,#000 18%)}
+nav.tabs.mas-izq.mas-der{-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
+@media (max-width:560px){
+  .vs{font-size:1.15rem;gap:8px;flex-wrap:wrap}
+  .vs .crest{width:32px;height:32px;font-size:14px}
+  .next .vs{display:grid;grid-template-columns:32px 1fr;row-gap:6px}
+  .next .vs .muted{grid-column:2;font-size:.95rem}
+  .next .vs > span:nth-of-type(3){grid-column:2;grid-row:3}
+  .next .vs > .crest:last-child{grid-column:1;grid-row:3}
+  svg.chart text{font-size:12px}
+}
 @media print{
   @page{size:A4;margin:12mm}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -372,7 +386,8 @@ function colsHTML(a, b){
   <div class="legend"><span><i style="background:var(--accent)"></i>A favor</span><span><i style="background:var(--rival)"></i>En contra</span></div>`;
 }
 function lineChart(series, unit){
-  const W=640,H=230,pl=48,pr=16,pt=14,pb=34;
+  const estrecho = window.innerWidth < 600;
+  const W=estrecho?380:640, H=estrecho?250:230, pl=estrecho?48:48, pr=estrecho?12:16, pt=14, pb=34;
   const dates = [...new Set(series.flatMap(s=>s.points.map(p=>p.x)))].sort();
   if(!dates.length) return `<div class="empty">Todavía no hay sesiones con datos GPS.</div>`;
   const vals = series.flatMap(s=>s.points.map(p=>p.y)).filter(v=>v!=null);
@@ -381,7 +396,7 @@ function lineChart(series, unit){
   const X = i => pl + (dates.length===1 ? (W-pl-pr)/2 : i*(W-pl-pr)/(dates.length-1));
   const Y = v => pt + (1-(v-min)/(max-min))*(H-pt-pb);
   let g=''; for(let k=0;k<=4;k++){ const v=min+(max-min)*k/4, y=Y(v); g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" style="stroke:var(--line)"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`; }
-  const every = Math.ceil(dates.length/8);
+  const every = Math.ceil(dates.length/(estrecho?4:8));
   dates.forEach((d,i)=>{ if(i%every===0) g+=`<text x="${X(i)}" y="${H-12}" text-anchor="middle">${fecha(d).slice(0,5)}</text>`; });
   const lines = series.filter(s=>!S.ocultas?.has(s.name)).map(s=>{ const pts=s.points.filter(p=>p.y!=null).map(p=>[X(dates.indexOf(p.x)),Y(p.y)]);
     const path = pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
@@ -436,6 +451,9 @@ function renderTabs(){
   const tabs = S.role==='entrenador' ? TABS_ENT : TABS_JUG;
   if(!tabs.some(t=>t[0]===S.tab)) S.tab = tabs[0][0];
   $('#tabs').innerHTML = tabs.map(([k,l])=>`<button data-action="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':''}>${l}</button>`).join('');
+  { const nav = $('#tabs'), act = nav.querySelector('[aria-current]');
+    if(act && nav.scrollWidth > nav.clientWidth){ const x = act.offsetLeft - (nav.clientWidth - act.offsetWidth)/2; nav.scrollLeft = Math.max(0, x); }
+    marcarPestanas(); }
   $('#role-ent').setAttribute('aria-pressed', S.role==='entrenador');
   $('#role-jug').setAttribute('aria-pressed', S.role==='jugador');
   const sel = $('#sel-jugador'); sel.hidden = S.role!=='jugador';
@@ -802,6 +820,16 @@ async function descargarInformePDF(nombre, boton){
   }catch(e){ console.error(e); toast('No se pudo generar el PDF. Prueba con "Imprimir".'); }
   finally{ if(boton){ boton.disabled = false; boton.textContent = txtBoton; } }
 }
+
+/* Pestañas en el móvil: difuminado a los lados cuando hay más pestañas que no se ven */
+function marcarPestanas(){ const n = $('#tabs'); if(!n) return;
+  n.classList.toggle('mas-der', n.scrollLeft + n.clientWidth < n.scrollWidth - 4);
+  n.classList.toggle('mas-izq', n.scrollLeft > 4); }
+document.addEventListener('DOMContentLoaded', () => $('#tabs')?.addEventListener('scroll', marcarPestanas, { passive: true }));
+$('#tabs')?.addEventListener('scroll', marcarPestanas, { passive: true });
+/* Si cambia el ancho (girar el móvil), se vuelven a dibujar las gráficas a su tamaño */
+{ let estrechoAntes = window.innerWidth < 600;
+  window.addEventListener('resize', () => { const e = window.innerWidth < 600; if(e !== estrechoAntes){ estrechoAntes = e; if(!modal?.open) render(); } marcarPestanas(); }); }
 
 /* ===== Asistente: crear la pizarra de una jugada a partir de un vídeo (ver asistente-video.js) ===== */
 async function abrirAsistente(){
