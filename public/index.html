@@ -94,6 +94,14 @@ main{padding-block:22px 60px;display:grid;gap:22px}
 .print-only{display:none}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
 a.btn:not(.primary){color:var(--ink)}
+.ay-pests{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ay-pest{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.ay-pest>div{display:grid;gap:2px}.ay-pest span{color:var(--muted);font-size:.92rem}
+.ay-pasos{margin:0;padding:0;list-style:none;display:grid;gap:10px}.ay-pasos li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}.ay-pasos li>div{display:grid;gap:2px}.ay-pasos li>div>span{color:var(--muted)}
+.ay-n{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:.85rem}
+.ay-lista{margin:0;padding-left:20px;display:grid;gap:6px}
+.ay-arq{width:100%;max-width:760px;height:auto;display:block;margin:0 auto}
+@media (max-width:760px){.ay-pests{grid-template-columns:1fr}}
 .modelo-reglas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .modelo-reglas>div{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:.92rem}
 .modelo-reglas span{color:var(--muted)}
@@ -114,6 +122,7 @@ a.btn:not(.primary){color:var(--ink)}
 nav.tabs.mas-der{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
 nav.tabs.mas-izq{-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%);mask-image:linear-gradient(90deg,transparent,#000 18%)}
 nav.tabs.mas-izq.mas-der{-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
+nav.tabs button{padding-left:10px;padding-right:10px;font-size:1rem;letter-spacing:.02em}
 @media (max-width:560px){
   .vs{font-size:1.15rem;gap:8px;flex-wrap:wrap}
   .vs .crest{width:32px;height:32px;font-size:14px}
@@ -474,8 +483,8 @@ function playCard(j, opts={}){
 }
 
 /* ===== Pestañas ===== */
-const TABS_ENT = [['resumen','Resumen'],['jugadas','Jugadas'],['rival','Informe rival'],['partidos','Partidos'],['fisico','Físico GPS'],['plantilla','Plantilla y equipos'],['tablas','Base de datos']];
-const TABS_JUG = [['ficha','Mi ficha'],['mifisico','Mi físico'],['rival','Próximo rival']];
+const TABS_ENT = [['resumen','Resumen'],['jugadas','Jugadas'],['rival','Informe rival'],['partidos','Partidos'],['fisico','Físico GPS'],['plantilla','Plantilla y equipos'],['tablas','Base de datos'],['ayuda','Cómo funciona']];
+const TABS_JUG = [['ficha','Mi ficha'],['mifisico','Mi físico'],['rival','Próximo rival'],['ayuda','Cómo funciona']];
 
 function renderTabs(){
   const tabs = S.role==='entrenador' ? TABS_ENT : TABS_JUG;
@@ -500,7 +509,7 @@ function render(){
   if(!db){ m.innerHTML = `<div class="empty">Cargando la base de datos del equipo…</div>`; return; }
   if(!S.loaded){ m.innerHTML = `<div class="empty">Cargando la base de datos del equipo…</div>`; return; }
   if(!D.equipos.length){ m.innerHTML = `<div class="empty"><b>La base de datos está vacía.</b><br>Empieza en "Plantilla y equipos": crea tu equipo, los rivales y los jugadores.</div>` + (canEditNow()?`<div class="row" style="justify-content:center"><button class="btn primary" data-action="new-equipo" data-propio="1">Crear mi equipo</button></div>`:''); if(S.tab!=='plantilla'&&S.tab!=='tablas') return; }
-  const f = {resumen:vResumen, jugadas:vJugadas, rival:vRival, partidos:vPartidos, fisico:vFisico, plantilla:vPlantilla, tablas:vTablas, ficha:vFicha, mifisico:vMiFisico}[S.tab];
+  const f = {resumen:vResumen, jugadas:vJugadas, rival:vRival, partidos:vPartidos, fisico:vFisico, plantilla:vPlantilla, tablas:vTablas, ayuda:vAyuda, ficha:vFicha, mifisico:vMiFisico}[S.tab];
   m.innerHTML = (!CAN && S.role==='entrenador' ? `<div class="card no-print" style="border-color:var(--warn)"><b>Modo consulta.</b> <span class="muted">Puedes ver todos los datos. Para añadir o editar, pulsa "Iniciar sesión" arriba.</span></div>` : '') + (f ? f() : '');
 }
 
@@ -621,6 +630,66 @@ function vPlantilla(){
   <div class="roster">${D.equipos.map(e=>`<div class="pcard">${crest(e,42)}<div><b>${esc(e.nombre)}</b><span class="muted" style="font-size:.85rem">${esc(e.ciudad||'')}${e.propio?' · Nuestro equipo':''}</span>${canEditNow()?`<div class="row" style="margin-top:4px"><button class="btn sm" data-action="edit-equipo" data-id="${esc(e.cod)}">Editar</button></div>`:''}</div></div>`).join('')}</div>`;
 }
 
+/* ===== Pestaña "Cómo funciona": qué es la app, qué hay en cada pestaña, cómo se usa y cómo está hecha ===== */
+function vAyuda(){
+  const ent = S.role === 'entrenador';
+  const ir = (k) => (ent ? TABS_ENT : TABS_JUG).some(t => t[0] === k) ? `<button class="btn sm" data-action="tab" data-v="${k}">Ir</button>` : '';
+  const pest = (k, nombre, txt) => `<div class="ay-pest"><div><b>${nombre}</b><span>${txt}</span></div>${ir(k)}</div>`;
+  const paso = (n, tit, txt) => `<li><span class="ay-n">${n}</span><div><b>${tit}</b><span>${txt}</span></div></li>`;
+  return `<div class="sec-head"><div><h2>Cómo funciona</h2><p>Guía rápida de la aplicación: para qué sirve, qué hay en cada pestaña, cómo se usa y con qué está hecha.</p></div></div>
+  <div class="card grid">
+    <div class="label">Qué es</div>
+    <p style="margin:0;font-size:1.05rem"><b>Pizarra Táctica</b> es una aplicación para analizar un equipo de fútbol: guarda sus partidos, jugadas, entrenamientos y datos GPS, y con ellos calcula las estadísticas del equipo, prepara el informe del próximo rival y muestra el rendimiento físico de cada jugador. Tiene dos vistas: la del <b>entrenador</b>, que lo gestiona todo, y la del <b>jugador</b>, que consulta lo suyo.</p>
+  </div>
+  <div class="card grid">
+    <div class="label">Qué hay en cada pestaña · vista de entrenador</div>
+    <div class="ay-pests">
+      ${pest('resumen','Resumen','Próximo partido, puntos, goles, % en casa y fuera, goles por fase y por minuto, últimos resultados y goleadores.')}
+      ${pest('jugadas','Jugadas','Todas las jugadas propias y de los rivales con su pizarra y su vídeo. Se filtran por equipo y por fase del juego.')}
+      ${pest('rival','Informe rival','Estadísticas y jugadas del rival agrupadas por fase. Se puede imprimir o descargar en PDF.')}
+      ${pest('partidos','Partidos','Resultados, jugadas de cada partido y la alineación con los datos GPS de cada jugador.')}
+      ${pest('fisico','Físico GPS','Medias de distancia, velocidad, sprints y alta intensidad, y la evolución de cada jugador en entrenos y partidos.')}
+      ${pest('plantilla','Plantilla y equipos','Los jugadores por posición, con su foto y su ficha, y los equipos rivales.')}
+      ${pest('tablas','Base de datos','El modelo entidad-correspondencia y las 9 tablas de Supabase con sus datos reales.')}
+    </div>
+    <div class="label" style="margin-top:6px">Vista de jugador</div>
+    <div class="ay-pests">
+      ${pest('ficha','Mi ficha','Sus partidos, minutos, goles, asistencias, tarjetas y las jugadas en las que ha participado.')}
+      ${pest('mifisico','Mi físico','Su evolución GPS comparada con la media del equipo y de su posición.')}
+      ${pest('rival','Próximo rival','El informe del rival que ha preparado el entrenador.')}
+    </div>
+  </div>
+  <div class="card grid">
+    <div class="label">Cómo se usa</div>
+    <ol class="ay-pasos">
+      ${paso(1,'Consultar','Cualquiera puede ver todos los datos sin iniciar sesión ("Modo consulta").')}
+      ${paso(2,'Iniciar sesión','El entrenador pulsa "Iniciar sesión" arriba. Con sesión aparecen los botones para añadir, editar y borrar.')}
+      ${paso(3,'Partidos y GPS','En Partidos: "+ Nuevo partido" con el resultado, y "Alineación y GPS" para marcar quién jugó y sus datos. Los entrenamientos se añaden en Físico GPS.')}
+      ${paso(4,'Jugadas','En Jugadas: "+ Nueva jugada". La pizarra se dibuja tocando el campo (jugadores, balón y flechas) o se crea sola con "Crear desde vídeo (automático)": se marcan el inicio y el final, 4 puntos del campo para calibrar, y la app detecta jugadores, equipos y balón.')}
+      ${paso(5,'Vídeos y fotos','Cada jugada puede llevar un vídeo (subido o un enlace) y cada jugador su foto.')}
+      ${paso(6,'Informe del rival','En Informe rival se elige el rival y se pulsa "Descargar PDF" o "Imprimir".')}
+    </ol>
+  </div>
+  <div class="card grid">
+    <div class="label">Cómo está hecha</div>
+    <svg class="ay-arq" viewBox="0 0 760 250" role="img" aria-label="El código va de GitHub a Cloudflare, que publica la app; la app lee y guarda los datos en Supabase">
+      <defs><marker id="ay-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+      <g style="fill:none;stroke:var(--muted);stroke-width:1.5"><path d="M176 70H222" marker-end="url(#ay-fl)"/><path d="M380 70H426" marker-end="url(#ay-fl)"/><path d="M505 102V150" marker-start="url(#ay-fl)" marker-end="url(#ay-fl)"/></g>
+      ${[[20,'GitHub','El código: index.html',24],[226,'Cloudflare','Publica la web',230],[430,'App web','La URL de la app',434]].map(([x,t,l])=>`<g><rect x="${x}" y="40" width="${x===430?150:156}" height="60" rx="10" style="fill:var(--surface);stroke:${x===430?'var(--accent)':'var(--line)'};stroke-width:${x===430?2:1.5}"/><text x="${x+(x===430?75:78)}" y="66" text-anchor="middle" style="font-weight:700;font-size:15px;fill:var(--ink)">${t}</text><text x="${x+(x===430?75:78)}" y="86" text-anchor="middle" style="font-size:12px;fill:var(--muted)">${l}</text></g>`).join('')}
+      <g><rect x="380" y="154" width="250" height="76" rx="10" style="fill:var(--surface);stroke:var(--line);stroke-width:1.5"/><text x="505" y="180" text-anchor="middle" style="font-weight:700;font-size:15px;fill:var(--ink)">Supabase</text><text x="505" y="199" text-anchor="middle" style="font-size:12px;fill:var(--muted)">9 tablas (PostgreSQL) y reglas RLS</text><text x="505" y="216" text-anchor="middle" style="font-size:12px;fill:var(--muted)">Storage: vídeos y fotos · Auth: entrenador</text></g>
+      <text x="200" y="60" text-anchor="middle" style="font-size:11px;fill:var(--muted)">commit</text><text x="403" y="60" text-anchor="middle" style="font-size:11px;fill:var(--muted)">1–2 min</text><text x="515" y="130" style="font-size:11px;fill:var(--muted)">lee y guarda</text>
+    </svg>
+    <ul class="ay-lista">
+      <li><b>GitHub</b> guarda el código. Cada cambio queda registrado como un <i>commit</i>.</li>
+      <li><b>Cloudflare</b> publica la app: cada commit en GitHub se publica solo en la misma URL en 1–2 minutos.</li>
+      <li><b>Supabase</b> es la base de datos: las 9 tablas que salen del <b>modelo entidad-correspondencia</b> (5 entidades y 4 correspondencias m:n), los almacenes de vídeos y fotos, y el inicio de sesión del entrenador.</li>
+      <li><b>Seguridad (RLS):</b> todos pueden leer; solo con sesión se puede añadir, editar o borrar.</li>
+      <li>Las <b>estadísticas</b> no se guardan: la app las calcula al momento a partir de los datos.</li>
+      <li>El asistente de vídeo usa un modelo de visión (YOLOv8) que funciona dentro del navegador.</li>
+    </ul>
+    <p class="muted" style="margin:4px 0 0">Proyecto de la asignatura Tecnología · INEF · Universidade da Coruña · Iker, Raúl y Mateo.</p>
+  </div>`;
+}
 function vTablas(){
   const t = TABLAS[S.tabla], rows = D[S.tabla];
   const cell = (k,v) => { if(k==='esquema') return v?`${(v.items||[]).length} fichas, ${(v.arrows||[]).length} flechas`:'–'; if(k==='video') return v?(esSubido(String(v))?'vídeo subido':'enlace'):'–'; if(k==='foto') return v?'foto subida':'–'; if(typeof v==='boolean') return v?'Sí':'No'; return esc(v ?? '–'); };
