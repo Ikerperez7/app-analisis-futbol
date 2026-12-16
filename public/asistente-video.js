@@ -232,11 +232,19 @@
         const colorMedio = e => { const m = jug.filter(d => d.eq === e); return m.length ? [0,1,2].map(j => m.reduce((s,d) => s + d.col[j], 0)/m.length) : [150,150,150]; };
         const balon = k => [...A, ...B].filter(d => d.cls === BALON && d.k === k).sort((a,b) => b.p - a.p)[0] || null;
         st.res = { HA, HB, A, B, jug, colores: [colorMedio(0), colorMedio(1), colorMedio(2)], otros: jug.filter(d => d.k === 'A' && d.eq === 2).length, balonA: balon('A'), balonB: balon('B') };
-        // por defecto ejecuta el equipo que tiene más jugadores en la mitad derecha
-        const der = e => jug.filter(d => d.k === 'A' && d.eq === e && d.fx > 52.5).length;
-        st.ejecuta = der(0) >= der(1) ? 0 : 1;
+        st.ejecuta = equipoQueEjecuta();
+        st.ejecutaElegido = false;
         st.paso = 5; pintar();
       }catch(e){ console.error(e); cuerpo.innerHTML = `<p class="error">${h(e.message || 'No se pudo analizar el vídeo.')}</p><div class="fila"><button class="btn" data-av="recalibrar">Volver a calibrar</button></div>`; }
+    }
+
+    /* Equipo que ejecuta: el del jugador más cercano al balón al inicio (en un córner, el que lo saca).
+       Si no hay balón, el que tiene más jugadores en la mitad derecha. */
+    function equipoQueEjecuta(){
+      const R = st.res, bA = R.balonA, ini = R.jug.filter(d => d.k === 'A' && d.eq !== 2);
+      if(bA && ini.length){ const cerca = ini.reduce((m, d) => Math.hypot(d.fx-bA.fx, d.fy-bA.fy) < Math.hypot(m.fx-bA.fx, m.fy-bA.fy) ? d : m); return cerca.eq; }
+      const der = e => ini.filter(d => d.eq === e && d.fx > 52.5).length;
+      return der(0) >= der(1) ? 0 : 1;
     }
 
     function construir(){
@@ -285,7 +293,7 @@
         const x = (e.clientX - r.left - (r.width - fr.width*sc)/2)/sc, y = (e.clientY - r.top - (r.height - fr.height*sc)/2)/sc;
         const [fx, fy] = aplicar(k === 'A' ? R.HA : R.HB, [x, y]);
         const b = { cls: BALON, p: 1, k, x: x-6, y: y-6, w: 12, h: 12, fx, fy };
-        if(k === 'A') R.balonA = b; else R.balonB = b; st.marcaBalon = false; st.opc.balon = true; pintarResultado(); };
+        if(k === 'A'){ R.balonA = b; if(!st.ejecutaElegido) st.ejecuta = equipoQueEjecuta(); } else R.balonB = b; st.marcaBalon = false; st.opc.balon = true; pintarResultado(); };
     }
 
     const acciones = {
@@ -301,7 +309,7 @@
       recalibrar: () => { st.img = {A:[],B:[]}; st.campo = []; st.esperaCampo = false; st.cal = 'A'; st.paso = 3; pintar(); },
       ver: e => { st.ver = e.target.closest('[data-k]').dataset.k; st.marcaBalon = false; pintarResultado(); },
       'marcar-balon': () => { st.marcaBalon = !st.marcaBalon; pintarResultado(); },
-      ejecuta: e => { st.ejecuta = +e.target.closest('[data-e]').dataset.e; pintarResultado(); },
+      ejecuta: e => { st.ejecuta = +e.target.closest('[data-e]').dataset.e; st.ejecutaElegido = true; pintarResultado(); },
       usar: async () => { const esq = construir(); onDone && onDone(esq, st.subir || null); cerrar(); }
     };
     window.__avUltimo = st;              // para depurar desde la consola
