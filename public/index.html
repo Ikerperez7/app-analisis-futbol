@@ -126,7 +126,7 @@ main{padding-block:22px 60px;display:grid;gap:22px}
 .fase-block h3 span{font-family:var(--body);font-size:.85rem;color:var(--muted);font-weight:500}
 
 /* Tablas */
-.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.tbl-wrap{max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
 table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 th{font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--surface-2);font-weight:600}
@@ -520,10 +520,10 @@ function vPartidos(){
   return `<div class="sec-head"><div><h2>Partidos</h2><p>Nuestros partidos y los de los rivales que hemos analizado. Selecciona uno para ver sus jugadas y la alineación con los datos GPS.</p></div>
     ${canEditNow()?`<button class="btn primary" data-action="new-partido">+ Nuevo partido</button>`:''}</div>
     <div class="grid g2" style="align-items:start">
-      <div class="grid"><div class="label">Nuestros partidos</div><div class="list">${nuestros.map(row).join('')||'<div class="empty">Sin partidos.</div>'}</div>
-      <div class="label">Partidos de rivales analizados</div><div class="list">${otros.map(row).join('')||'<div class="empty">Sin partidos de rivales.</div>'}</div></div>
-      <div>${S.partido?detallePartido(S.partido):''}</div>
-    </div>`;
+      <div class="grid" style="min-width:0"><div class="label">Nuestros partidos</div><div class="list">${nuestros.map(row).join('')||'<div class="empty">Sin partidos.</div>'}</div></div>
+      <div class="grid" style="min-width:0"><div class="label">Partidos de rivales analizados</div><div class="list">${otros.map(row).join('')||'<div class="empty">Sin partidos de rivales.</div>'}</div></div>
+    </div>
+    <div id="detalle-partido" style="min-width:0;scroll-margin-top:170px">${S.partido?detallePartido(S.partido):''}</div>`;
 }
 function detallePartido(cod){
   const p = partido(cod); if(!p) return ''; const {L,V} = lados(cod); const yo=propio();
@@ -965,7 +965,7 @@ document.addEventListener('click', async ev => {
   if(a==='print-rival'){ const t=document.title; document.title=`Informe rival - ${val}`; window.print(); setTimeout(()=>{document.title=t},1000); return; }
   if(a==='f-equipo'){ S.fEquipo=val; render(); return; }
   if(a==='f-fase'){ S.fFase=val; render(); return; }
-  if(a==='sel-partido'){ S.partido=val; render(); return; }
+  if(a==='sel-partido'){ S.partido=val; render(); document.getElementById('detalle-partido')?.scrollIntoView({behavior:'smooth',block:'start'}); return; }
   if(a==='sel-fis'){ S.fisJug=val; render(); return; }
   if(a==='tabla'){ S.tabla=val; render(); return; }
   if(a==='ver-ficha'){ S.role='jugador'; S.jug=val; S.tab='ficha'; render(); return; }
