@@ -1004,6 +1004,8 @@ const ACTIONS = {
     if(!lic||!v('f-nom')) return toast('Escribe al menos la licencia y el nombre.');
     if(!ed.lic && jugador(lic)) return toast('Ya existe un jugador con esa licencia.');
     { const av = fueraDeRango(v('f-dor'), 1, 99, 'El dorsal'); if(av) return toast(av); }
+    { const dor = num(v('f-dor')); const otro = dor != null && D.jugadores.find(j => j.licencia !== lic && Number(j.dorsal) === dor);
+      if(otro) return toast(`El dorsal ${dor} ya lo tiene ${nombreJ(otro)}.`); }
     const old = ed.lic ? jugador(lic) : {};
     await guard(()=>write('jugadores',lic,{licencia:lic,nombre:v('f-nom'),apellidos:v('f-ape'),dorsal:num(v('f-dor')),posicion:v('f-pos'),fechaNac:v('f-nac'),pie:v('f-pie'),altura:num(v('f-alt')),peso:num(v('f-pes')),foto:modal.ed.foto ?? (old.foto||'')}),'Jugador guardado'); },
   async 'save-equipo'(){ const ed=modal.ed; if(!v('f-enom')) return toast('Escribe el nombre del equipo.'); const cod = ed.cod || (ed.propio ? EQUIPO_PROPIO : uid('E'));
