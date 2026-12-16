@@ -1,0 +1,23 @@
+{
+  "entidades": [
+    { "id": "e1", "nombre": "Entrenamiento", "atributos": ["cod_entrenamiento", "fecha", "hora", "duracion", "tipo_sesion", "objetivo"], "clave": ["cod_entrenamiento"], "foranea": [], "x": 120, "y": 150 },
+    { "id": "e2", "nombre": "Jugador", "atributos": ["n_licencia", "nombre", "apellidos", "dorsal", "posicion", "fecha_nacimiento", "pie_dominante", "altura", "peso", "foto"], "clave": ["n_licencia"], "foranea": [], "x": 540, "y": 150 },
+    { "id": "e3", "nombre": "Partido", "atributos": ["cod_partido", "fecha", "competicion", "jornada"], "clave": ["cod_partido"], "foranea": [], "x": 980, "y": 150 },
+    { "id": "e4", "nombre": "Equipo", "atributos": ["cod_equipo", "nombre", "ciudad", "estadio", "escudo"], "clave": ["cod_equipo"], "foranea": [], "x": 1420, "y": 150 },
+    { "id": "e5", "nombre": "Jugada", "atributos": ["cod_jugada", "cod_partido", "cod_equipo", "minuto", "fase", "tipo", "zona_campo", "resultado", "video", "esquema"], "clave": ["cod_jugada"], "foranea": ["cod_partido", "cod_equipo"], "x": 980, "y": 580 }
+  ],
+  "correspondencias": [
+    { "id": "r1", "nombre": "realiza", "atributos": ["n_licencia", "cod_entrenamiento", "distancia_total", "velocidad_maxima", "n_sprints", "dist_alta_intensidad", "aceleraciones", "deceleraciones"], "clave": ["n_licencia", "cod_entrenamiento"], "foranea": ["n_licencia", "cod_entrenamiento"], "x": 330, "y": 150,
+      "conexiones": [{ "entidad": "e1", "cardinalidad": "N", "obligatoria": true }, { "entidad": "e2", "cardinalidad": "M", "obligatoria": false }] },
+    { "id": "r2", "nombre": "juega", "atributos": ["n_licencia", "cod_partido", "titular", "minutos_jugados", "tarjetas_amarillas", "tarjetas_rojas", "distancia_total", "velocidad_maxima", "n_sprints", "dist_alta_intensidad", "aceleraciones", "deceleraciones"], "clave": ["n_licencia", "cod_partido"], "foranea": ["n_licencia", "cod_partido"], "x": 760, "y": 150,
+      "conexiones": [{ "entidad": "e2", "cardinalidad": "M", "obligatoria": false }, { "entidad": "e3", "cardinalidad": "N", "obligatoria": false }] },
+    { "id": "r3", "nombre": "disputa", "atributos": ["cod_equipo", "cod_partido", "local_visitante", "goles"], "clave": ["cod_equipo", "cod_partido"], "foranea": ["cod_equipo", "cod_partido"], "x": 1200, "y": 150,
+      "conexiones": [{ "entidad": "e3", "cardinalidad": "N", "obligatoria": true }, { "entidad": "e4", "cardinalidad": "M", "obligatoria": false }] },
+    { "id": "r4", "nombre": "contiene", "atributos": [], "x": 980, "y": 365,
+      "conexiones": [{ "entidad": "e3", "cardinalidad": "1", "obligatoria": false }, { "entidad": "e5", "cardinalidad": "N", "obligatoria": true }] },
+    { "id": "r5", "nombre": "ejecuta", "atributos": [], "x": 1420, "y": 580,
+      "conexiones": [{ "entidad": "e4", "cardinalidad": "1", "obligatoria": false }, { "entidad": "e5", "cardinalidad": "N", "obligatoria": true }] },
+    { "id": "r6", "nombre": "participa", "atributos": ["n_licencia", "cod_jugada", "rol"], "clave": ["n_licencia", "cod_jugada"], "foranea": ["n_licencia", "cod_jugada"], "x": 760, "y": 580,
+      "conexiones": [{ "entidad": "e2", "cardinalidad": "M", "obligatoria": false }, { "entidad": "e5", "cardinalidad": "N", "obligatoria": false }] }
+  ]
+}

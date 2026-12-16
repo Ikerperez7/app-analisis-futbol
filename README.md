@@ -28,6 +28,8 @@ Aplicación web para analizar un equipo de fútbol:
 
 Las estadísticas no se guardan: la app las calcula a partir de estos datos.
 
+El diagrama del modelo (`public/modelo/modelo-ec.png`) y su JSON para el Editor E-R (`public/modelo/modelo-ec.json`) se pueden ver y descargar en la pestaña **Base de datos** de la app.
+
 ## Seguridad
 
 Las tablas tienen RLS (*Row Level Security*) activado:

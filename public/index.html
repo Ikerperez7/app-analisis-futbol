@@ -92,6 +92,12 @@ main{padding-block:22px 60px;display:grid;gap:22px}
 .legend-btn{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
 .legend-btn.off{opacity:.45;text-decoration:line-through}
 .print-only{display:none}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+a.btn:not(.primary){color:var(--ink)}
+.modelo-reglas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.modelo-reglas>div{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:.92rem}
+.modelo-reglas span{color:var(--muted)}
+@media (max-width:760px){.modelo-reglas{grid-template-columns:1fr}}
 .modal.ancho{width:min(1280px,100%)}
 .tbl-wrap.gps{max-height:62vh;overflow:auto}
 .tbl-wrap.gps thead th{position:sticky;top:0;z-index:2;background:var(--surface)}
@@ -617,8 +623,21 @@ function vPlantilla(){
 
 function vTablas(){
   const t = TABLAS[S.tabla], rows = D[S.tabla];
-  const cell = (k,v) => { if(k==='esquema') return v?`${(v.items||[]).length} fichas, ${(v.arrows||[]).length} flechas`:'–'; if(k==='video') return v?(esSubido(String(v))?'vídeo subido':'enlace'):'–'; if(typeof v==='boolean') return v?'Sí':'No'; return esc(v ?? '–'); };
-  return `<div class="sec-head"><div><h2>Base de datos</h2><p>Las 9 tablas de Supabase que salen del modelo entidad-correspondencia: 5 entidades y 4 correspondencias m:n. Subrayado: clave primaria. En rojo: claves que vienen de otras entidades.</p></div></div>
+  const cell = (k,v) => { if(k==='esquema') return v?`${(v.items||[]).length} fichas, ${(v.arrows||[]).length} flechas`:'–'; if(k==='video') return v?(esSubido(String(v))?'vídeo subido':'enlace'):'–'; if(k==='foto') return v?'foto subida':'–'; if(typeof v==='boolean') return v?'Sí':'No'; return esc(v ?? '–'); };
+  return `<div class="sec-head"><div><h2>Base de datos</h2><p>El modelo entidad-correspondencia de la aplicación y las 9 tablas de Supabase que salen de él.</p></div></div>
+  <div class="card grid modelo-ec">
+    <div class="sec-head" style="margin:0"><div><div class="label">Modelo entidad-correspondencia</div>
+      <p style="margin:4px 0 0">5 entidades (Jugador, Equipo, Partido, Entrenamiento y Jugada) y 6 correspondencias.</p></div>
+      <div class="row no-print" style="gap:8px"><a class="btn" href="/modelo/modelo-ec.png" target="_blank" rel="noopener">Ver en grande</a>
+      <a class="btn primary" href="/modelo/modelo-ec.json" download="modelo_EC_app_futbol.json">Descargar JSON del modelo</a></div></div>
+    <a href="/modelo/modelo-ec.png" target="_blank" rel="noopener" title="Ver el diagrama en grande"><img src="/modelo/modelo-ec.png" alt="Diagrama del modelo entidad-correspondencia: Entrenamiento, Jugador, Partido, Equipo y Jugada con las correspondencias realiza, juega, disputa, participa, contiene y ejecuta" loading="lazy" style="width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff"></a>
+    <div class="modelo-reglas">
+      <div><b>5 entidades → 5 tablas</b><span>jugador, equipo, partido, entrenamiento y jugada, cada una con su clave primaria.</span></div>
+      <div><b>Regla 6 · m:n → 4 tablas</b><span>realiza, juega, disputa y participa. Su clave es la unión de las claves de las dos entidades.</span></div>
+      <div><b>Regla 4 · 1:n → clave foránea</b><span>contiene y ejecuta no tienen tabla: cod_partido y cod_equipo pasan a la tabla jugada.</span></div>
+    </div>
+  </div>
+  <div class="label" style="margin-top:6px">Tablas en Supabase · subrayado: clave primaria · en rojo: claves que vienen de otras entidades</div>
   <div class="tablist">${COLS.map(c=>`<button data-action="tabla" data-v="${c}" aria-pressed="${S.tabla===c}">${MAPA[c].tabla} <small>${D[c].length}</small></button>`).join('')}</div>
   <div class="tbl-wrap"><table><thead><tr>${t.cols.map(c=>`<th class="${t.pk.includes(c)?'pk':''} ${t.fk.includes(c)?'fk':''}">${esc(colBD(S.tabla,c))}</th>`).join('')}</tr></thead><tbody>
   ${rows.slice(0,200).map(r=>`<tr>${t.cols.map(c=>`<td>${cell(c,r[c])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${t.cols.length}" class="muted">Tabla vacía.</td></tr>`}
