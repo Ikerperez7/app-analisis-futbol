@@ -267,7 +267,10 @@ const modal = {open:false};
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
-const fmt = (v, d=0) => v == null || isNaN(v) ? '–' : (+v).toLocaleString('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d});
+/* Números en formato español: punto de miles siempre (5.319) y coma decimal (32,8) */
+const fmt = (v, d=0) => { if(v == null || isNaN(v)) return '–';
+  const [ent, dec] = Math.abs(+v).toFixed(d).split('.');
+  return (+v < 0 && +(+v).toFixed(d) !== 0 ? '-' : '') + ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dec ? ',' + dec : ''); };
 const pct = v => v == null || isNaN(v) ? '–' : Math.round(v*100) + '%';
 const fecha = s => { if(!s) return '–'; const [y,m,d] = s.split('-'); return `${d}/${m}/${y.slice(2)}`; };
 const uid = p => p + Date.now().toString(36).slice(-5).toUpperCase() + Math.random().toString(36).slice(2,4).toUpperCase();
