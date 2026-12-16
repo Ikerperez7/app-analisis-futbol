@@ -86,6 +86,11 @@ main{padding-block:22px 60px;display:grid;gap:22px}
 .legend-btn{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
 .legend-btn.off{opacity:.45;text-decoration:line-through}
 .print-only{display:none}
+.dorsal.con-foto{position:relative;overflow:hidden;padding:0}
+.dorsal.con-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.dorsal.con-foto span{position:absolute;right:3px;bottom:3px;font-size:.5em;line-height:1;background:var(--own);color:#fff;border-radius:5px;padding:3px 5px}
+.foto-campo{display:flex;align-items:center;gap:12px;grid-column:1/-1}
+.foto-campo .dorsal{width:64px;height:64px;font-size:2rem}
 .crest{flex-shrink:0}
 .vs .num{white-space:nowrap}
 nav.tabs.mas-der{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
@@ -285,6 +290,10 @@ const propio = () => D.equipos.find(e => e.propio) || D.equipos[0];
 const nombreJ = j => j ? `${j.nombre} ${j.apellidos||''}`.trim() : '–';
 const crest = (e, size) => { const w=(e?.nombre||'?').split(/\s+/); const ini=(/^[A-Z]{2,3}$/.test(w[0])?w[0]:(w.length>1?w[0][0]+w[w.length-1][0]:w[0].slice(0,2))).toUpperCase(); return `<div class="crest" style="background:${esc(e?.escudo||'#666')}${size?`;width:${size}px;height:${size}px`:''}">${esc(ini)}</div>`; };
 const canEditNow = () => CAN && S.role === 'entrenador';
+/* Foto del jugador (atributo FOTO de JUGADOR): si tiene foto se muestra con el dorsal en una esquina */
+const dorsalHTML = j => j?.foto
+  ? `<div class="dorsal con-foto"><img src="${esc(j.foto)}" alt="Foto de ${esc(nombreJ(j))}" loading="lazy"><span>${esc(j.dorsal)}</span></div>`
+  : `<div class="dorsal">${esc(j?.dorsal ?? '')}</div>`;
 
 /* Partido: los dos equipos y su marcador (tabla disputa) */
 function lados(cod){
@@ -589,7 +598,7 @@ function fichaFisica(lic, equipoMedia){
 function vPlantilla(){
   const js = [...D.jugadores].sort((a,b)=>POSICIONES.indexOf(a.posicion)-POSICIONES.indexOf(b.posicion)||(+a.dorsal)-(+b.dorsal));
   return `<div class="sec-head"><div><h2>Plantilla</h2><p>${js.length} jugadores. Pulsa uno para ver su ficha.</p></div>${canEditNow()?`<button class="btn primary" data-action="new-jugador">+ Nuevo jugador</button>`:''}</div>
-  ${POSICIONES.map(pos=>{const g=js.filter(j=>j.posicion===pos);return g.length?`<div class="grid" style="gap:8px"><div class="label">${pos}s</div><div class="roster">${g.map(j=>`<div class="pcard"><div class="dorsal">${esc(j.dorsal)}</div><div><b>${esc(nombreJ(j))}</b><span class="muted" style="font-size:.85rem">Lic. ${esc(j.licencia)} · ${esc(j.pie||'')}</span><div class="row" style="margin-top:4px"><button class="btn sm" data-action="ver-ficha" data-v="${esc(j.licencia)}">Ficha</button>${canEditNow()?`<button class="btn sm" data-action="edit-jugador" data-id="${esc(j.licencia)}">Editar</button>`:''}</div></div></div>`).join('')}</div></div>`:''}).join('')}
+  ${POSICIONES.map(pos=>{const g=js.filter(j=>j.posicion===pos);return g.length?`<div class="grid" style="gap:8px"><div class="label">${pos}s</div><div class="roster">${g.map(j=>`<div class="pcard">${dorsalHTML(j)}<div><b>${esc(nombreJ(j))}</b><span class="muted" style="font-size:.85rem">Lic. ${esc(j.licencia)} · ${esc(j.pie||'')}</span><div class="row" style="margin-top:4px"><button class="btn sm" data-action="ver-ficha" data-v="${esc(j.licencia)}">Ficha</button>${canEditNow()?`<button class="btn sm" data-action="edit-jugador" data-id="${esc(j.licencia)}">Editar</button>`:''}</div></div></div>`).join('')}</div></div>`:''}).join('')}
   <div class="sec-head"><div><h2>Equipos</h2><p>Tu equipo y los rivales que analizas.</p></div>${canEditNow()?`<button class="btn primary" data-action="new-equipo">+ Nuevo rival</button>`:''}</div>
   <div class="roster">${D.equipos.map(e=>`<div class="pcard">${crest(e,42)}<div><b>${esc(e.nombre)}</b><span class="muted" style="font-size:.85rem">${esc(e.ciudad||'')}${e.propio?' · Nuestro equipo':''}</span>${canEditNow()?`<div class="row" style="margin-top:4px"><button class="btn sm" data-action="edit-equipo" data-id="${esc(e.cod)}">Editar</button></div>`:''}</div></div>`).join('')}</div>`;
 }
@@ -609,7 +618,7 @@ function vFicha(){
   const s = statsJugador(j.licencia), g = resumenGPS(j.licencia), nx = proximo();
   const edad = j.fechaNac ? Math.floor((Date.now()-new Date(j.fechaNac))/3.15576e10) : null;
   const misJug = D.participa.filter(x=>x.licencia===j.licencia).map(x=>D.jugadas.find(y=>y.cod===x.codJugada)).filter(Boolean);
-  return `<div class="card player-head"><div class="dorsal">${esc(j.dorsal)}</div><div><div class="label">${esc(j.posicion)}</div><h2>${esc(nombreJ(j))}</h2><p class="muted" style="margin:2px 0 0">Licencia ${esc(j.licencia)}${edad?` · ${edad} años`:''} · ${esc(j.altura||'–')} cm · ${esc(j.peso||'–')} kg · pie ${esc((j.pie||'–').toLowerCase())}</p></div>
+  return `<div class="card player-head">${dorsalHTML(j)}<div><div class="label">${esc(j.posicion)}</div><h2>${esc(nombreJ(j))}</h2><p class="muted" style="margin:2px 0 0">Licencia ${esc(j.licencia)}${edad?` · ${edad} años`:''} · ${esc(j.altura||'–')} cm · ${esc(j.peso||'–')} kg · pie ${esc((j.pie||'–').toLowerCase())}</p></div>
     ${nx?`<button class="btn primary" style="margin-left:auto" data-action="tab" data-v="rival">Próximo rival: ${esc(equipo(nx.rival)?.nombre)}</button>`:''}</div>
   <div class="score">
     <div><div class="label">Partidos</div><div class="v">${s.pj}</div></div><div><div class="label">Titular</div><div class="v">${s.tit}</div></div>
@@ -824,6 +833,18 @@ async function descargarInformePDF(nombre, boton){
   finally{ if(boton){ boton.disabled = false; boton.textContent = txtBoton; } }
 }
 
+/* Sube la foto de un jugador a Supabase Storage (almacén "fotos"), reducida a 600 px en JPG */
+async function subirFoto(archivo, lic){
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Imagen no válida')); i.src = URL.createObjectURL(archivo); });
+  const esc2 = Math.min(1, 600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width*esc2); c.height = Math.round(img.height*esc2); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(img.src);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+  const ruta = `jugadores/${String(lic).replace(/[^\w-]/g,'')}-${Date.now()}.jpg`;
+  const { error } = await db.storage.from('fotos').upload(ruta, blob, { contentType: 'image/jpeg' });
+  if(error) throw error;
+  return db.storage.from('fotos').getPublicUrl(ruta).data.publicUrl;
+}
 /* Pestañas en el móvil: difuminado a los lados cuando hay más pestañas que no se ven */
 function marcarPestanas(){ const n = $('#tabs'); if(!n) return;
   n.classList.toggle('mas-der', n.scrollLeft + n.clientWidth < n.scrollWidth - 4);
@@ -871,8 +892,13 @@ function formJugador(lic){
     ${fld('f-lic','Nº licencia (clave)',j.licencia,'text',lic?'readonly':'')}${fld('f-nom','Nombre',j.nombre)}${fld('f-ape','Apellidos',j.apellidos)}
     ${fld('f-dor','Dorsal',j.dorsal,'number','min="1" max="99"')}${sel('f-pos','Posición',POSICIONES,j.posicion||'Centrocampista')}${fld('f-nac','Fecha de nacimiento',j.fechaNac,'date')}
     ${sel('f-pie','Pie dominante',['Diestro','Zurdo','Ambidiestro'],j.pie||'Diestro')}${fld('f-alt','Altura (cm)',j.altura,'number')}${fld('f-pes','Peso (kg)',j.peso,'number')}
+    <div class="foto-campo"><div id="foto-prev">${dorsalHTML({...j, dorsal: j.dorsal ?? ''})}</div><div class="grid" style="gap:6px">
+      <span class="label">Foto</span><div class="row" style="gap:8px">
+      <label class="btn sm">${j.foto?'Cambiar foto':'Subir foto'}<input type="file" id="f-foto" accept="image/*" hidden></label>
+      ${j.foto?'<button class="btn sm" data-action="quitar-foto">Quitar foto</button>':''}</div>
+      <span class="muted" id="foto-state" style="font-size:.85rem">JPG o PNG. Se reduce sola a un tamaño ligero.</span></div></div>
   </div>${mfoot('save-jugador', lic?`<button class="btn danger" data-action="del-jugador" data-id="${esc(lic)}" style="margin-right:auto">Borrar jugador</button>`:'')}`);
-  modal.ed = {lic};
+  modal.ed = {lic, foto: j.foto || ''};
 }
 function formEquipo(cod, propioFlag){
   const e = cod ? equipo(cod) : {escudo: propioFlag?'#1E4FA6':'#B5452A', propio: !!propioFlag};
@@ -955,7 +981,7 @@ const ACTIONS = {
     if(!lic||!v('f-nom')) return toast('Escribe al menos la licencia y el nombre.');
     if(!ed.lic && jugador(lic)) return toast('Ya existe un jugador con esa licencia.');
     const old = ed.lic ? jugador(lic) : {};
-    await guard(()=>write('jugadores',lic,{licencia:lic,nombre:v('f-nom'),apellidos:v('f-ape'),dorsal:num(v('f-dor')),posicion:v('f-pos'),fechaNac:v('f-nac'),pie:v('f-pie'),altura:num(v('f-alt')),peso:num(v('f-pes')),foto:old.foto||''}),'Jugador guardado'); },
+    await guard(()=>write('jugadores',lic,{licencia:lic,nombre:v('f-nom'),apellidos:v('f-ape'),dorsal:num(v('f-dor')),posicion:v('f-pos'),fechaNac:v('f-nac'),pie:v('f-pie'),altura:num(v('f-alt')),peso:num(v('f-pes')),foto:modal.ed.foto ?? (old.foto||'')}),'Jugador guardado'); },
   async 'save-equipo'(){ const ed=modal.ed; if(!v('f-enom')) return toast('Escribe el nombre del equipo.'); const cod = ed.cod || (ed.propio ? EQUIPO_PROPIO : uid('E'));
     await guard(()=>write('equipos',cod,{cod,nombre:v('f-enom'),ciudad:v('f-eciu'),estadio:v('f-eest'),escudo:v('f-eesc'),propio:!!ed.propio}),'Equipo guardado'); },
   async 'save-partido'(){ const ed=modal.ed; const loc=v('f-ploc'), vis=v('f-pvis'); if(loc===vis) return toast('El local y el visitante tienen que ser distintos.');
@@ -1010,6 +1036,7 @@ document.addEventListener('click', async ev => {
   if(a==='edit-alineacion') formAlineacion(id);
   if(ACTIONS[a]) return ACTIONS[a]();
   if(a==='tool'){ modal.ed.tool=val; modal.ed.pend=null; drawEditor(); }
+  if(a==='quitar-foto'){ modal.ed.foto = ''; $('#foto-prev').innerHTML = dorsalHTML({dorsal:v('f-dor')}); $('#foto-state').textContent='Foto quitada. Pulsa Guardar.'; b.remove(); return; }
   if(a==='asistente-video'){ abrirAsistente(); return; }
   if(a==='undo'){ const e=modal.ed.esq; const last=modal.ed.last||[]; const t=last.pop(); if(t==='arrow') e.arrows.pop(); else if(t==='item') e.items.pop(); modal.ed.last=last; drawEditor(); }
   if(a==='clear-esq'){ modal.ed.esq={items:[],arrows:[]}; modal.ed.last=[]; drawEditor(); }
@@ -1030,6 +1057,11 @@ document.addEventListener('change', async ev => {
   if(t.id==='f-jeq'){ drawEditor(); }
   if(t.id==='f-jfase'){ fillTipos(); }
   if(t.dataset.part!=null){ modal.ed.parts[+t.dataset.part][t.dataset.k]=t.value; }
+  if(t.id==='f-foto' && t.files[0]){ const st=$('#foto-state'); st.textContent='Subiendo foto…';
+    try{ const url = await subirFoto(t.files[0], modal.ed.lic || v('f-lic') || 'nuevo'); modal.ed.foto = url;
+      $('#foto-prev').innerHTML = dorsalHTML({foto:url, dorsal:v('f-dor'), nombre:v('f-nom'), apellidos:v('f-ape')}); st.textContent='Foto subida. Pulsa Guardar para guardarla.'; }
+    catch(e){ console.error(e); st.textContent = /row-level|permission|403|401/i.test(e?.message||'') ? 'No tienes permiso: inicia sesión como entrenador.' : 'No se pudo subir la foto.'; }
+    t.value=''; }
   if(t.id==='f-jfile' && t.files[0]){ const f=t.files[0]; const st=$('#vid-state'); st.textContent='Subiendo vídeo…';
     try{ const r = await assets.upload(f); modal.ed.video = r.url; $('#f-jvid').value=''; st.textContent=`Vídeo subido (${(f.size/1048576).toFixed(1)} MB). Se guardará con la jugada.`; }
     catch(e){ st.textContent = e?.code==='too_large'||/size|large/i.test(e?.message||'') ? `El vídeo es demasiado grande (máximo ${MAX_VIDEO_MB} MB). Recórtalo o usa un enlace.` : 'No se pudo subir el vídeo. Usa un enlace o prueba con otro archivo.'; } }

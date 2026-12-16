@@ -17,6 +17,7 @@ Aplicación web para analizar un equipo de fútbol:
 | Código | **GitHub** (este repositorio) | Guarda el código de la app (`public/index.html`) |
 | Base de datos | **Supabase** (PostgreSQL) | Guarda los datos en las 9 tablas del modelo EC |
 | Vídeos | **Supabase Storage** (almacén `videos`) | Guarda los vídeos de las jugadas; la tabla `jugada` guarda su enlace en `video` |
+| Fotos | **Supabase Storage** (almacén `fotos`) | Guarda las fotos de los jugadores; la tabla `jugador` guarda su enlace en `foto` |
 | Publicación | **Cloudflare** (Workers) | Publica la carpeta `public` en una URL; se actualiza sola con cada cambio en GitHub (`wrangler.jsonc`) |
 
 ## Del modelo entidad-correspondencia a las tablas
@@ -35,7 +36,7 @@ Las tablas tienen RLS (*Row Level Security*) activado:
 
 La clave que aparece en `public/index.html` es la clave **publicable** de Supabase. Es pública a propósito y solo permite lo que dejan las reglas RLS.
 
-Los vídeos siguen las mismas reglas: cualquiera puede verlos, pero solo se pueden subir o borrar con sesión iniciada (máximo 50 MB por vídeo).
+Los vídeos y las fotos siguen las mismas reglas: cualquiera puede verlos, pero solo se pueden subir o borrar con sesión iniciada (máximo 50 MB por vídeo; las fotos se reducen solas a 600 px).
 
 ## Asistente «Crear desde vídeo»
 
